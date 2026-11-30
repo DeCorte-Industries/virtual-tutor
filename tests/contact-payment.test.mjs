@@ -9,6 +9,7 @@ const paymentCard = home.slice(
   home.indexOf("<h3>Payment &amp; cancellation</h3>"),
   home.indexOf('<section id="about"'),
 );
+const EMAIL = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi;
 
 test("the JSON-LD, cancellation copy and mailto links all use the confirmed contact address", () => {
   const jsonLd = [...home.matchAll(/"email": "([^"]+)"/g)].map((row) => row[1]);
@@ -16,8 +17,9 @@ test("the JSON-LD, cancellation copy and mailto links all use the confirmed cont
   assert.deepEqual({ jsonLd, mailtos }, { jsonLd: [CONTACT], mailtos: [CONTACT, CONTACT, CONTACT] });
 });
 
-test("the old contact address no longer appears on the homepage", () => {
-  assert.doesNotMatch(home, /info@mathwithhenry\.com/);
+test("every email address on the homepage is the confirmed contact address", () => {
+  const emails = [...home.matchAll(EMAIL)].map((row) => row[0]);
+  assert.deepEqual([...new Set(emails)], [CONTACT]);
 });
 
 test("the Zelle copy and reference show the confirmed recipient name and phone", () => {
@@ -28,6 +30,17 @@ test("the Zelle copy and reference show the confirmed recipient name and phone",
   assert.deepEqual(shown, { copy: true, reference: true });
 });
 
-test("the old Zelle destination is gone from the homepage", () => {
-  assert.doesNotMatch(home, /wilmaoglesby|icloud\.com/i);
+test("the payment card's only Zelle destination is the confirmed one, with no email", () => {
+  const via = paymentCard.match(/via Zelle to ([^.]+)\./)?.[1] ?? "";
+  const reference = paymentCard.match(/>Zelle · ([^<]+)</)?.[1] ?? "";
+  const label = paymentCard.match(/aria-label="Pay with Zelle to ([^"]+)"/)?.[1] ?? "";
+  assert.deepEqual(
+    { via, reference, label, hasEmail: [via, reference, label].some((text) => /@/.test(text)) },
+    {
+      via: "Henry Oglesby at 470-841-2774",
+      reference: "Henry Oglesby · 470-841-2774",
+      label: "Henry Oglesby at 470-841-2774",
+      hasEmail: false,
+    },
+  );
 });
