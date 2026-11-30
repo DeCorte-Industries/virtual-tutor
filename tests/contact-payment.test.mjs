@@ -1,6 +1,6 @@
 // Guards the published site contact address and the Zelle destination (#24) on the homepage.
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 
 const home = readFileSync(new URL("../public/index.html", import.meta.url), "utf8");
@@ -41,6 +41,27 @@ test("the payment card's only Zelle destination is the confirmed one, with no em
       reference: "Henry Oglesby · 470-841-2774",
       label: "Henry Oglesby at 470-841-2774",
       hasEmail: false,
+    },
+  );
+});
+
+test("paymentCard zelleQrImage: the file exists and the img has alt, width, and height", () => {
+  const img = paymentCard.match(/<img\b[^>]*class="zelle-qr"[^>]*>/)?.[0] ?? "";
+  const attr = (name) => img.match(new RegExp(`\\s${name}="([^"]*)"`))?.[1] ?? null;
+  assert.deepEqual(
+    {
+      exists: existsSync(new URL("../public/images/zelle-qr.webp", import.meta.url)),
+      src: attr("src"),
+      alt: attr("alt"),
+      width: attr("width"),
+      height: attr("height"),
+    },
+    {
+      exists: true,
+      src: "images/zelle-qr.webp",
+      alt: "Zelle QR code to pay Henry Oglesby",
+      width: "400",
+      height: "421",
     },
   );
 });
