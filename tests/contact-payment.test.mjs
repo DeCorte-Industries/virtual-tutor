@@ -1,10 +1,10 @@
-// Guards the published contact address (#21) and Zelle destination (#24) on the homepage.
+// Guards the published site contact address and the Zelle destination (#24) on the homepage.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
 const home = readFileSync(new URL("../public/index.html", import.meta.url), "utf8");
-const CONTACT = "burntheships23@proton.me";
+const CONTACT = "info@mathwithhenry.com";
 const paymentCard = home.slice(
   home.indexOf("<h3>Payment &amp; cancellation</h3>"),
   home.indexOf('<section id="about"'),
