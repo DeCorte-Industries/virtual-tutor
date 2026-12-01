@@ -1,29 +1,54 @@
-import { timingSafeEqual } from "node:crypto";
+import { randomBytes } from "node:crypto";
 import { getStore } from "@netlify/blobs";
 
+import {
+  authenticate,
+  lockoutClientId,
+  lockoutState,
+  planPasswordChange,
+  recordFailedAttempt,
+  SALT_BYTES,
+} from "./lib/admin-password.mjs";
+import {
+  clearLockout,
+  loadHashRecord,
+  loadLockout,
+  saveHashRecord,
+  saveLockout,
+} from "./lib/admin-password-store.mjs";
 import { handleVideosAction } from "./lib/everyday-videos.mjs";
 import { handleTopFiveAction, isTopFiveAction } from "./lib/top-five.mjs";
 
 const LIMITS = { verseText: 600, verseRef: 80, note: 1500 };
+const FAILED_ATTEMPT_DELAY_MS = 800;
 
-const json = (body, status = 200) =>
+const json = (body, status = 200, headers = {}) =>
   new Response(JSON.stringify(body), {
     status,
-    headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
+    headers: { "Content-Type": "application/json", "Cache-Control": "no-store", ...headers },
   });
 
-function passwordOk(supplied) {
-  const expected = Netlify.env.get("ADMIN_PASSWORD");
-  if (!expected || typeof supplied !== "string") return false;
-  const a = Buffer.from(supplied);
-  const b = Buffer.from(expected);
-  return a.length === b.length && timingSafeEqual(a, b);
+const sleep = (delayMs) => new Promise((r) => setTimeout(r, delayMs));
+
+function lockedOut(retryAfterMs) {
+  const minutes = Math.ceil(retryAfterMs / 60000);
+  return json(
+    { error: `Too many incorrect passwords. Try again in ${minutes} minute${minutes === 1 ? "" : "s"}.` },
+    429,
+    { "Retry-After": String(Math.ceil(retryAfterMs / 1000)) },
+  );
+}
+
+// Counts a failed password for this client, then waits a little to slow down guessing.
+async function failAttempt(store, clientId, lockRecord, nowMs) {
+  await saveLockout(store, clientId, recordFailedAttempt(lockRecord, nowMs));
+  await sleep(FAILED_ATTEMPT_DELAY_MS);
 }
 
 const clean = (value, max) => (typeof value === "string" ? value.trim().slice(0, max) : "");
 
-// POST /api/admin  { password, action: "login" | "load" | "save", ...fields }
-export default async (req) => {
+// POST /api/admin  { password, action: "login" | "load" | "save" | "changePassword" | ..., ...fields }
+export default async (req, context) => {
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
 
   let body;
@@ -33,13 +58,48 @@ export default async (req) => {
     return json({ error: "Invalid request" }, 400);
   }
 
-  if (!passwordOk(body.password)) {
-    // Small delay slows down password guessing.
-    await new Promise((r) => setTimeout(r, 800));
-    return json({ error: "Incorrect password" }, 401);
+  const store = getStore("site");
+  const nowMs = Date.now();
+  const clientId = lockoutClientId(context?.ip);
+  const lockRecord = await loadLockout(store, clientId);
+  const lock = lockoutState(lockRecord, nowMs);
+  if (lock.locked) return lockedOut(lock.retryAfterMs);
+
+  // Admin password (#20): a stored salted hash wins; ADMIN_PASSWORD only works while none is stored.
+  const envPassword = Netlify.env.get("ADMIN_PASSWORD");
+  let hashRecord;
+  let auth;
+  try {
+    hashRecord = await loadHashRecord(store);
+    auth = authenticate({ candidate: body.password, hashRecord, envPassword });
+  } catch (err) {
+    console.error(`Admin sign-in failed closed: ${err.name}: ${err.message}`);
+    return json({ error: "The admin password store can't be read. See the README recovery steps." }, 500);
   }
 
-  const store = getStore("site");
+  if (!auth.ok) {
+    await failAttempt(store, clientId, lockRecord, nowMs);
+    return json({ error: "Incorrect password" }, 401);
+  }
+  if (lockRecord) await clearLockout(store, clientId);
+
+  if (body.action === "changePassword") {
+    const plan = planPasswordChange({
+      currentPassword: body.currentPassword,
+      newPassword: body.newPassword,
+      confirmPassword: body.confirmPassword,
+      hashRecord,
+      envPassword,
+      saltBuffer: randomBytes(SALT_BYTES),
+    });
+    if (!plan.ok) {
+      if (plan.reason !== "wrongCurrent") return json({ error: plan.error }, 400);
+      await failAttempt(store, clientId, null, nowMs);
+      return json({ error: plan.error }, 403);
+    }
+    await saveHashRecord(store, plan.hashRecord);
+    return json({ ok: true });
+  }
 
   // Everyday math videos (#12): actions "loadVideos" and "saveVideos".
   const videosResult = await handleVideosAction(store, body);
