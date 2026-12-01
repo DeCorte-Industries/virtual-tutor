@@ -20,7 +20,6 @@ import { handleVideosAction } from "./lib/everyday-videos.mjs";
 import { handleTopFiveAction, isTopFiveAction } from "./lib/top-five.mjs";
 
 const LIMITS = { verseText: 600, verseRef: 80, note: 1500 };
-const FAILED_ATTEMPT_DELAY_MS = 800;
 
 const json = (body, status = 200, headers = {}) =>
   new Response(JSON.stringify(body), {
@@ -28,7 +27,10 @@ const json = (body, status = 200, headers = {}) =>
     headers: { "Content-Type": "application/json", "Cache-Control": "no-store", ...headers },
   });
 
-const sleep = (delayMs) => new Promise((r) => setTimeout(r, delayMs));
+// Tests may replace sleep with a no-op. Production always uses this setTimeout.
+export const runtime = {
+  sleep: (delayMs) => new Promise((r) => setTimeout(r, delayMs)),
+};
 
 function lockedOut(retryAfterMs) {
   const minutes = Math.ceil(retryAfterMs / 60000);
@@ -39,10 +41,11 @@ function lockedOut(retryAfterMs) {
   );
 }
 
-// Counts a failed password for this client, then waits a little to slow down guessing.
+// Counts a failed password for this client, then waits delayMs to slow down guessing.
 async function failAttempt(store, clientId, lockRecord, nowMs) {
-  await saveLockout(store, clientId, recordFailedAttempt(lockRecord, nowMs));
-  await sleep(FAILED_ATTEMPT_DELAY_MS);
+  const { lockRecord: next, delayMs } = recordFailedAttempt(lockRecord, nowMs);
+  await saveLockout(store, clientId, next);
+  await runtime.sleep(delayMs);
 }
 
 const clean = (value, max) => (typeof value === "string" ? value.trim().slice(0, max) : "");
@@ -84,6 +87,11 @@ export default async (req, context) => {
   if (lockRecord) await clearLockout(store, clientId);
 
   if (body.action === "changePassword") {
+    // Previews share the production "site" store, so password changes are only allowed in production.
+    // Failed-sign-in lockouts still apply on previews; this check is after auth and does not skip them.
+    if (context?.deploy?.context !== "production") {
+      return json({ error: "Password changes are only allowed on the live site" }, 403);
+    }
     const plan = planPasswordChange({
       currentPassword: body.currentPassword,
       newPassword: body.newPassword,
@@ -92,11 +100,7 @@ export default async (req, context) => {
       envPassword,
       saltBuffer: randomBytes(SALT_BYTES),
     });
-    if (!plan.ok) {
-      if (plan.reason !== "wrongCurrent") return json({ error: plan.error }, 400);
-      await failAttempt(store, clientId, null, nowMs);
-      return json({ error: plan.error }, 403);
-    }
+    if (!plan.ok) return json({ error: plan.error }, plan.reason === "wrongCurrent" ? 403 : 400);
     await saveHashRecord(store, plan.hashRecord);
     return json({ ok: true });
   }

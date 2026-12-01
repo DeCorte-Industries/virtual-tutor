@@ -16,6 +16,7 @@ export const MIN_PASSWORD_LENGTH = 10;
 export const MAX_PASSWORD_LENGTH = 256;
 export const MAX_FAILED_ATTEMPTS = 5;
 export const LOCKOUT_MS = 15 * 60 * 1000;
+export const FAILED_ATTEMPT_DELAY_MS = 800;
 
 // scrypt needs about 128 * N * r bytes; Node's default cap (32 MiB) is exactly that for N = 2^15, r = 8.
 const scryptMaxmemBytes = (params) => 256 * params.N * params.r;
@@ -132,21 +133,26 @@ export function planPasswordChange({
 
 // ---------- Failed sign-in limit ----------
 // lockRecord is { failedAttempts, lastFailedAtMs, lockedUntilMs } or null (no recent failures).
-// MAX_FAILED_ATTEMPTS failures within LOCKOUT_MS of each other lock that client out for LOCKOUT_MS.
+// MAX_FAILED_ATTEMPTS failures, each less than LOCKOUT_MS after the previous one, lock that client
+// out for LOCKOUT_MS. That is a rolling gap, not a fixed 15-minute window.
 
 export function lockoutState(lockRecord, nowMs) {
   const lockedUntilMs = lockRecord?.lockedUntilMs ?? 0;
-  if (lockedUntilMs > nowMs) return { locked: true, retryAfterMs: lockedUntilMs - nowMs };
-  return { locked: false, retryAfterMs: 0 };
+  if (lockedUntilMs > nowMs) {
+    return { locked: true, retryAfterMs: lockedUntilMs - nowMs, delayMs: 0 };
+  }
+  return { locked: false, retryAfterMs: 0, delayMs: 0 };
 }
 
+// delayMs is the wait for this request (FAILED_ATTEMPT_DELAY_MS). It is not stored in the blob.
 export function recordFailedAttempt(lockRecord, nowMs) {
   const recent = lockRecord && nowMs - (lockRecord.lastFailedAtMs ?? 0) < LOCKOUT_MS;
   const failedAttempts = (recent ? lockRecord.failedAttempts : 0) + 1;
-  if (failedAttempts >= MAX_FAILED_ATTEMPTS) {
-    return { failedAttempts: 0, lastFailedAtMs: nowMs, lockedUntilMs: nowMs + LOCKOUT_MS };
-  }
-  return { failedAttempts, lastFailedAtMs: nowMs, lockedUntilMs: 0 };
+  const next =
+    failedAttempts >= MAX_FAILED_ATTEMPTS
+      ? { failedAttempts: 0, lastFailedAtMs: nowMs, lockedUntilMs: nowMs + LOCKOUT_MS }
+      : { failedAttempts, lastFailedAtMs: nowMs, lockedUntilMs: 0 };
+  return { lockRecord: next, delayMs: FAILED_ATTEMPT_DELAY_MS };
 }
 
 // Blob key suffix for a client's failure count: a hash of its IP, so raw IPs are never stored.

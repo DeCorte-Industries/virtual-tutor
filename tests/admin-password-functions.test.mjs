@@ -23,13 +23,20 @@ before(async () => {
   dir = await mkdtemp(join(tmpdir(), "admin-password-blobs-"));
   server = new BlobsServer({ directory: dir, token: TOKEN });
   const { port } = await server.start();
-  const context = { siteID: "test-site", token: TOKEN, edgeURL: `http://localhost:${port}` };
+  const edgeURL = `http://localhost:${port}`;
+  // uncachedEdgeURL is required for consistency: "strong" reads (@netlify/blobs 8.2.0).
+  // Production Functions inject it; the local BlobsServer is always strongly consistent, so
+  // these tests confirm the strong read is accepted, not that they close a 60s edge lag.
+  const context = { siteID: "test-site", token: TOKEN, edgeURL, uncachedEdgeURL: edgeURL };
   const env = new Map([
     ["ADMIN_PASSWORD", BOOTSTRAP],
     ["NETLIFY_BLOBS_CONTEXT", Buffer.from(JSON.stringify(context)).toString("base64")],
   ]);
   globalThis.Netlify = { env: { get: (key) => env.get(key), has: (key) => env.has(key) } };
-  admin = (await import("../netlify/functions/admin.mjs")).default;
+  const adminModule = await import("../netlify/functions/admin.mjs");
+  admin = adminModule.default;
+  // Fake sleep so the suite does not spend ~11s in real setTimeout. Never asserted on.
+  adminModule.runtime.sleep = async () => {};
   store = getStore("site");
 });
 
@@ -44,8 +51,11 @@ after(async () => {
 });
 
 const newClientIp = () => `198.51.100.${++ipCounter}`;
-const post = (body, ip) =>
-  admin(new Request("http://localhost/api/admin", { method: "POST", body: JSON.stringify(body) }), { ip });
+const post = (body, ip, deploy = { context: "production" }) =>
+  admin(new Request("http://localhost/api/admin", { method: "POST", body: JSON.stringify(body) }), {
+    ip,
+    deploy,
+  });
 const login = (password, ip = newClientIp()) => post({ password, action: "login" }, ip);
 const changeFromBootstrap = (ip = newClientIp()) =>
   post(
@@ -148,6 +158,53 @@ test("/api/admin after the stored hash blob is deleted accepts ADMIN_PASSWORD ag
 test("/api/admin with a damaged stored record fails closed with 500", async () => {
   await store.setJSON(HASH_KEY, { algorithm: "plaintext", password: "fake-junk" });
   assert.equal((await login(BOOTSTRAP)).status, 500);
+});
+
+test("/api/admin changePassword outside production returns 403 and leaves the hash unchanged", async () => {
+  const previewIp = newClientIp();
+  const branchIp = newClientIp();
+  const preview = await post(
+    {
+      password: BOOTSTRAP,
+      action: "changePassword",
+      currentPassword: BOOTSTRAP,
+      newPassword: NEW,
+      confirmPassword: NEW,
+    },
+    previewIp,
+    { context: "deploy-preview" },
+  );
+  assert.equal(preview.status, 403);
+  assert.equal((await preview.json()).error, "Password changes are only allowed on the live site");
+  assert.equal(await store.get(HASH_KEY), null);
+
+  const branch = await post(
+    {
+      password: BOOTSTRAP,
+      action: "changePassword",
+      currentPassword: BOOTSTRAP,
+      newPassword: NEW,
+      confirmPassword: NEW,
+    },
+    branchIp,
+    { context: "branch-deploy" },
+  );
+  assert.equal(branch.status, 403);
+  assert.equal(await store.get(HASH_KEY), null);
+
+  const live = await post(
+    {
+      password: BOOTSTRAP,
+      action: "changePassword",
+      currentPassword: BOOTSTRAP,
+      newPassword: NEW,
+      confirmPassword: NEW,
+    },
+    newClientIp(),
+    { context: "production" },
+  );
+  assert.equal(live.status, 200);
+  assert.notEqual(await store.get(HASH_KEY), null);
 });
 
 test("/admin/ page has a change-password form with current, new and confirm fields", () => {

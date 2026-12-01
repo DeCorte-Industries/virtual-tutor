@@ -5,6 +5,7 @@ import { test } from "node:test";
 
 import {
   authenticate,
+  FAILED_ATTEMPT_DELAY_MS,
   hashPassword,
   InvalidHashRecordError,
   LOCKOUT_MS,
@@ -126,25 +127,34 @@ test("planPasswordChange with a too-short new password is rejected as tooShort",
 
 test("recordFailedAttempt below the limit returns a record that is not locked", () => {
   let lock = null;
-  for (let i = 1; i < MAX_FAILED_ATTEMPTS; i++) lock = recordFailedAttempt(lock, 1000 + i);
-  assert.deepEqual(lockoutState(lock, 2000), { locked: false, retryAfterMs: 0 });
+  for (let i = 1; i < MAX_FAILED_ATTEMPTS; i++) lock = recordFailedAttempt(lock, 1000 + i).lockRecord;
+  assert.deepEqual(lockoutState(lock, 2000), { locked: false, retryAfterMs: 0, delayMs: 0 });
 });
 
 test("recordFailedAttempt at the limit locks the client for LOCKOUT_MS", () => {
   let lock = null;
-  for (let i = 1; i <= MAX_FAILED_ATTEMPTS; i++) lock = recordFailedAttempt(lock, 1000);
-  assert.deepEqual(lockoutState(lock, 1000), { locked: true, retryAfterMs: LOCKOUT_MS });
+  for (let i = 1; i <= MAX_FAILED_ATTEMPTS; i++) lock = recordFailedAttempt(lock, 1000).lockRecord;
+  assert.deepEqual(lockoutState(lock, 1000), { locked: true, retryAfterMs: LOCKOUT_MS, delayMs: 0 });
 });
 
 test("lockoutState after LOCKOUT_MS has passed is unlocked", () => {
   let lock = null;
-  for (let i = 1; i <= MAX_FAILED_ATTEMPTS; i++) lock = recordFailedAttempt(lock, 1000);
+  for (let i = 1; i <= MAX_FAILED_ATTEMPTS; i++) lock = recordFailedAttempt(lock, 1000).lockRecord;
   assert.equal(lockoutState(lock, 1000 + LOCKOUT_MS).locked, false);
 });
 
 test("recordFailedAttempt after a quiet LOCKOUT_MS starts counting again from one", () => {
-  const lock = recordFailedAttempt({ failedAttempts: 4, lastFailedAtMs: 0, lockedUntilMs: 0 }, LOCKOUT_MS);
-  assert.equal(lock.failedAttempts, 1);
+  const { lockRecord } = recordFailedAttempt(
+    { failedAttempts: 4, lastFailedAtMs: 0, lockedUntilMs: 0 },
+    LOCKOUT_MS,
+  );
+  assert.equal(lockRecord.failedAttempts, 1);
+});
+
+test("recordFailedAttempt returns delayMs 800 on a failure and lockoutState returns delayMs 0 when not delaying", () => {
+  assert.equal(recordFailedAttempt(null, 1000).delayMs, FAILED_ATTEMPT_DELAY_MS);
+  assert.equal(FAILED_ATTEMPT_DELAY_MS, 800);
+  assert.equal(lockoutState(null, 1000).delayMs, 0);
 });
 
 test("lockoutClientId never contains the raw IP", () => {
