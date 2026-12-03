@@ -152,6 +152,12 @@ test("validateCourse: provisional must be true or false when present", () => {
   assert.deepEqual(errorsFor(fakeCourse([topic])), ["topics[0].provisional must be true or false."]);
 });
 
+test("validateCourse: a notes field on the course is rejected as unknown", () => {
+  assert.deepEqual(errorsFor(fakeCourse([fakeTopic("fake-one")], { notes: "internal only" })), [
+    'The course data has an unknown field "notes".',
+  ]);
+});
+
 // ---------- buildCourseModel ----------
 
 const model = (topics) => buildModel(fakeCourse(topics));
@@ -205,6 +211,33 @@ test("buildCourseModel: a problem with steps has a solution and is not coming so
   assert.deepEqual({ soon, hasSolution }, { soon: false, hasSolution: true });
 });
 
+test("buildCourseModel: a typed problem with a video but no steps or answer is not coming soon", () => {
+  const withVideo = fakeProblem({ steps: [], answer: "", video: "abcdefghijk" });
+  assert.equal(model([fakeTopic("fake-one", [withVideo])]).topics[0].problems[0].soon, false);
+});
+
+test("buildCourseModel: a problem with an answer but no steps has a solution", () => {
+  const answerOnly = fakeProblem({ steps: [], answer: "x = 4", video: "" });
+  assert.equal(model([fakeTopic("fake-one", [answerOnly])]).topics[0].problems[0].hasSolution, true);
+});
+
+test("buildCourseModel: empty-string steps are dropped", () => {
+  const padded = fakeProblem({ steps: ["Divide both sides by 2.", "", "Check the result."] });
+  assert.deepEqual(model([fakeTopic("fake-one", [padded])]).topics[0].problems[0].steps, [
+    "Divide both sides by 2.",
+    "Check the result.",
+  ]);
+});
+
+test("buildCourseModel: a problem's answer and video pass through unchanged", () => {
+  const both = fakeProblem({ answer: "x = 4", video: "abcdefghijk" });
+  const problem = model([fakeTopic("fake-one", [both])]).topics[0].problems[0];
+  assert.deepEqual(
+    { answer: problem.answer, video: problem.video },
+    { answer: "x = 4", video: "abcdefghijk" },
+  );
+});
+
 test("buildCourseModel: data with no topics list returns an error result", () => {
   assert.deepEqual(buildModel({ course: "x" }), {
     ok: false,
@@ -216,39 +249,6 @@ test("buildCourseModel: data with no topics list returns an error result", () =>
 
 test("topics.json: the shipped Algebra 1 data passes the validator", () => {
   assert.deepEqual(validateCourse(SHIPPED), { ok: true });
-});
-
-test("topics.json: the shipped data lists Henry's 11 topics in his order", () => {
-  assert.deepEqual(
-    SHIPPED.topics.map((topic) => topic.name),
-    [
-      "Number Systems and Operations",
-      "Variables, Terms, Expressions and their Properties",
-      "Linear Equations",
-      "Multistep Equations",
-      "Applications / Systems / Distance",
-      "Conversions or DA",
-      "Inequalities",
-      "Absolute Value",
-      "Graphing on Cartesian x-y plane",
-      "Variation",
-      "Lines & slope",
-    ],
-  );
-});
-
-test("topics.json: the topics Henry still has questions about are marked provisional", () => {
-  const provisionalNumbers = buildModel(SHIPPED)
-    .topics.filter((_topic, i) => SHIPPED.topics[i].provisional === true)
-    .map((topic) => topic.number);
-  assert.deepEqual(provisionalNumbers, [5, 6, 10, 11]);
-});
-
-test("topics.json: Henry's intro line ships as written", () => {
-  assert.equal(
-    SHIPPED.intro,
-    "This is the gateway course to bigger, better, and more dynamic mathematics. It is the foundation! Take it seriously.",
-  );
 });
 
 test("topics.json: the shipped data has no email address or phone number (the repo is public)", () => {

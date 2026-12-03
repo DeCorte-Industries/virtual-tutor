@@ -17,7 +17,6 @@ import { TOP_FIVE_LIMITS } from "./top-five.mjs";
 export const COURSE_LIMITS = Object.freeze({
   topics: 30,
   problemsPerTopic: 5,
-  notes: 1000,
   topicId: 60,
 });
 
@@ -25,7 +24,9 @@ export const COURSE_LIMITS = Object.freeze({
 // identity (it becomes the link anchor), so a topic can be renamed without breaking links.
 const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
-const COURSE_KEYS = ["course", "intro", "notes", "topics"];
+// Course-level fields only. Internal notes (provisional topic names, open questions) belong in
+// the README, not in the served topics.json — an unknown field such as "notes" is rejected.
+const COURSE_KEYS = ["course", "intro", "topics"];
 const TOPIC_KEYS = ["id", "name", "provisional", "problems"];
 const PROBLEM_KEYS = ["title", "problem", "steps", "answer", "video"];
 
@@ -134,9 +135,6 @@ export function validateCourse(data) {
   unknownKeys(data, COURSE_KEYS, "The course data", errors);
   checkText(data, "course", "The course data", { max: TOP_FIVE_LIMITS.subjectName, required: true }, errors);
   checkText(data, "intro", "The course data", { max: TOP_FIVE_LIMITS.intro, required: true }, errors);
-  if (data.notes !== undefined) {
-    checkText(data, "notes", "The course data", { max: COURSE_LIMITS.notes, required: false }, errors);
-  }
 
   if (!Array.isArray(data.topics) || data.topics.length === 0) {
     errors.push("The course data needs a non-empty list of topics.");
