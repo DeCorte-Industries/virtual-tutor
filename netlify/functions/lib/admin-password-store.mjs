@@ -5,7 +5,8 @@
 //
 // Password and lockout reads use strong consistency. getStore("site") defaults to eventual, and a
 // write can take up to 60s to reach every edge, so an eventual read could still accept the old
-// password after a change. Content, videos and Pick 5 stay eventual.
+// password after a change. Pick 5! reads are strong too (lib/top-five.mjs); content and videos
+// stay eventual.
 
 export const HASH_RECORD_KEY = "adminPassword";
 export const LOCKOUT_KEY_PREFIX = "adminLockout/";
