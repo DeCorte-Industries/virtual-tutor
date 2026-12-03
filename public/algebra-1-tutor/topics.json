@@ -23,9 +23,18 @@
       "problems": []
     },
     {
-      "id": "applications-systems-distance",
-      "name": "Applications / Systems / Distance",
-      "provisional": true,
+      "id": "applications",
+      "name": "Applications",
+      "problems": []
+    },
+    {
+      "id": "systems-of-equations",
+      "name": "Systems of Equations",
+      "problems": []
+    },
+    {
+      "id": "distance",
+      "name": "Distance",
       "problems": []
     },
     {
@@ -75,8 +84,8 @@
       "problems": []
     },
     {
-      "id": "exponents-sci-notation",
-      "name": "Exponents / Sci Notation",
+      "id": "exponential-functions",
+      "name": "Exponential Functions and Applications",
       "problems": []
     },
     {
