@@ -20,9 +20,20 @@ Bevan (headings) and Source Serif 4 (text) are self-hosted in `public/fonts/` in
 
 ## Owner-edited content
 
-Henry edits the verse of the day and two notes (Math, Other topics) at `/admin/`. Content is stored in Netlify Blobs and served by two Netlify Functions in `netlify/functions/` (`/api/content` public read, `/api/admin` password-protected write). Set the `ADMIN_PASSWORD` environment variable in Netlify (Site configuration → Environment variables) before deploying. If no verse is saved, the site falls back to the built-in rotating list.
+Henry edits the verse of the day and two notes (Math, Other topics) at `/admin/`. Content is stored in Netlify Blobs and served by two Netlify Functions in `netlify/functions/` (`/api/content` public read, `/api/admin` password-protected write). If no verse is saved, the site falls back to the built-in rotating list.
 
 Local testing: `ADMIN_PASSWORD=something npx netlify-cli dev`.
+
+### Admin password
+
+Henry changes the `/admin/` password himself, under **Change password** on `/admin/` (issue #20). He enters the current password and the new one twice (at least 10 characters). The new password works right away and the old one stops working. No deploy is needed.
+
+- **Where it is stored:** only as a salted hash, in Netlify Blobs (store `site`, key `adminPassword`). The record holds the algorithm (`scrypt`), its parameters, a random 16-byte salt and the hash, never the password. The rules live in `netlify/functions/lib/admin-password.mjs` (pure, unit-tested) and the Blobs reads and writes in `netlify/functions/lib/admin-password-store.mjs`.
+- **`ADMIN_PASSWORD` is bootstrap and recovery only.** Set it in Netlify (Site configuration → Environment variables) before the first deploy. It signs in only while no stored hash exists. The first password change stores a hash, and from then on `ADMIN_PASSWORD` no longer signs in, even if it matches. Netlify Functions only see a new env value after a deploy, so changing the env var is not how the password is changed.
+- **Failed sign-ins:** each wrong password waits 800 ms. Five wrong passwords from one client, each less than 15 minutes after the last, lock that client out for 15 minutes (HTTP 429). That is a rolling gap, not a fixed 15-minute window. Counts are kept in Blobs under `adminLockout/<hashed IP>`; raw IPs are not stored. A successful sign-in clears the count.
+- **Recovery (forgotten password):** delete the `adminPassword` blob, then sign in with the current `ADMIN_PASSWORD` value and set a new password under **Change password**. No deploy is needed. Delete the blob in the Netlify dashboard (Data & Storage → Blobs → store `site`) or with the CLI from a linked checkout: `npx netlify-cli blobs:delete site adminPassword`. To clear a lockout early, delete the matching `adminLockout/…` keys the same way. If nobody knows the `ADMIN_PASSWORD` value either, set a new one in Netlify and redeploy before signing in (that path does need a deploy).
+- **Deploy previews share this store.** `site` is a site-wide Blobs store, so a lockout on a deploy preview also applies to production. Password changes are rejected outside production (`Password changes are only allowed on the live site`) and do not write the hash; failed-sign-in lockouts still apply on previews.
+- Never put a real password in the repo, an issue, a PR, a test or a log. Tests use obviously fake values.
 
 ### Pick 5!
 

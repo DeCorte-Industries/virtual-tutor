@@ -339,6 +339,10 @@
   }
   // Checks for a sign-in that already happened and listens for later ones (see top-five-session.js).
   window.tfConnectSession(window, document, signedIn, signedOut);
+  // Changing the password on /admin/ (#20) keeps the session, so later saves use the new password.
+  document.addEventListener("admin:passwordchanged", (e) => {
+    if (password && e.detail?.password) password = e.detail.password;
+  });
 
   // Signing out drops unsaved Pick 5 edits, so ask first. Listening on document in the capture phase
   // runs this before the page's own sign-out handler on the button, so cancelling stops it.

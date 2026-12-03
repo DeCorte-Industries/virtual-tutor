@@ -18,7 +18,8 @@ before(async () => {
   dir = await mkdtemp(join(tmpdir(), "top-five-blobs-"));
   server = new BlobsServer({ directory: dir, token: TOKEN });
   const { port } = await server.start();
-  const context = { siteID: "test-site", token: TOKEN, edgeURL: `http://localhost:${port}` };
+  const edgeURL = `http://localhost:${port}`;
+  const context = { siteID: "test-site", token: TOKEN, edgeURL, uncachedEdgeURL: edgeURL };
   const env = new Map([
     ["ADMIN_PASSWORD", PASSWORD],
     ["NETLIFY_BLOBS_CONTEXT", Buffer.from(JSON.stringify(context)).toString("base64")],
