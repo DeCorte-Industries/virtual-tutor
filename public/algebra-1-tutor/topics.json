@@ -25,6 +25,7 @@
     {
       "id": "applications-systems-distance",
       "name": "Applications / Systems / Distance",
+      "provisional": true,
       "problems": []
     },
     {
@@ -49,13 +50,12 @@
     },
     {
       "id": "variation",
-      "name": "Direct and Inverse Variation",
+      "name": "Direct, Inverse and Joint Variation",
       "problems": []
     },
     {
       "id": "lines-and-slope",
-      "name": "Lines & slope",
-      "provisional": true,
+      "name": "Lines & Slope",
       "problems": []
     },
     {
