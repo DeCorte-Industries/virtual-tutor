@@ -25,13 +25,11 @@
     {
       "id": "applications-systems-distance",
       "name": "Applications / Systems / Distance",
-      "provisional": true,
       "problems": []
     },
     {
       "id": "conversions-or-da",
-      "name": "Conversions or DA",
-      "provisional": true,
+      "name": "Dimensional Analysis",
       "problems": []
     },
     {
@@ -51,14 +49,39 @@
     },
     {
       "id": "variation",
-      "name": "Variation",
-      "provisional": true,
+      "name": "Direct and Inverse Variation",
       "problems": []
     },
     {
       "id": "lines-and-slope",
       "name": "Lines & slope",
       "provisional": true,
+      "problems": []
+    },
+    {
+      "id": "functions-domain-range",
+      "name": "Functions - Domain/Range",
+      "problems": []
+    },
+    {
+      "id": "systems",
+      "name": "Systems",
+      "problems": []
+    },
+    {
+      "id": "graphing-systems-inequalities",
+      "name": "Graphing Systems of Inequalities",
+      "provisional": true,
+      "problems": []
+    },
+    {
+      "id": "exponents-sci-notation",
+      "name": "Exponents / Sci Notation",
+      "problems": []
+    },
+    {
+      "id": "quadratics",
+      "name": "Quadratics",
       "problems": []
     }
   ]
