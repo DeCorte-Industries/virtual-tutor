@@ -1,0 +1,486 @@
+/* Shared look for course pages (/algebra-1-tutor/). The fonts, color tokens, header, buttons and
+   footer match the home page (public/index.html keeps its own copy inline). Pick 5! problem cards
+   come from top-five.css, which course pages load as well. */
+/* ---------- Fonts: self-hosted Bevan and Source Serif 4 (SIL OFL 1.1) ---------- */
+@font-face {
+  font-family: "Bevan";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(/fonts/bevan-latin-ext.woff2) format("woff2");
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Bevan";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(/fonts/bevan-latin.woff2) format("woff2");
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Source Serif 4";
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url(/fonts/source-serif-4-latin-ext.woff2) format("woff2");
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Source Serif 4";
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url(/fonts/source-serif-4-latin.woff2) format("woff2");
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Source Serif 4";
+  font-style: italic;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url(/fonts/source-serif-4-italic-latin-ext.woff2) format("woff2");
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Source Serif 4";
+  font-style: italic;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url(/fonts/source-serif-4-italic-latin.woff2) format("woff2");
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+/* Georgia sized to the web fonts' metrics, so text barely moves when they swap in (#16). */
+@font-face {
+  font-family: "Bevan Fallback";
+  src: local("Georgia");
+  size-adjust: 126.5%;
+  ascent-override: 91.3%;
+  descent-override: 35.7%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Source Serif 4 Fallback";
+  font-style: normal;
+  font-weight: 400 500;
+  src: local("Georgia");
+  size-adjust: 101.6%;
+  ascent-override: 102%;
+  descent-override: 33%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Source Serif 4 Fallback";
+  font-style: normal;
+  font-weight: 600 700;
+  src: local("Georgia Bold"), local("Georgia-Bold");
+  size-adjust: 89.9%;
+  ascent-override: 115.2%;
+  descent-override: 37.3%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Source Serif 4 Fallback";
+  font-style: italic;
+  font-weight: 400 600;
+  src: local("Georgia Italic"), local("Georgia-Italic");
+  size-adjust: 91.8%;
+  ascent-override: 112.8%;
+  descent-override: 36.5%;
+  line-gap-override: 0%;
+}
+
+:root {
+  --blue-deep: #17397f;
+  --blue: #2d63d4;
+  --red: #c8382e;
+  --yellow: #f0be2b;
+  --ink: #16161a;
+  --paper: #fafaf6;
+  --paper-2: #efeee6;
+  --on-blue: #dce6fa;
+  --rule: 3px solid var(--ink);
+  --focus: var(--ink);
+  --display: "Bevan", "Bevan Fallback", "Rockwell", "Georgia", serif;
+  --text: "Source Serif 4", "Source Serif 4 Fallback", "Georgia", serif;
+}
+* {
+  box-sizing: border-box;
+}
+html {
+  scroll-behavior: smooth;
+  scrollbar-color: var(--ink) var(--paper-2);
+}
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--text);
+  font-size: 1.06rem;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+  font-variant-numeric: lining-nums;
+}
+::selection {
+  background: var(--yellow);
+  color: var(--ink);
+}
+h1,
+h2,
+h3 {
+  margin: 0;
+  color: inherit;
+  text-wrap: balance;
+}
+h1,
+h2 {
+  font-family: var(--display);
+  font-weight: 400;
+  line-height: 1.08;
+  letter-spacing: -0.005em;
+}
+h3 {
+  font-family: var(--text);
+  font-weight: 700;
+  line-height: 1.2;
+}
+p {
+  margin: 0;
+}
+a {
+  color: inherit;
+  text-underline-offset: 3px;
+}
+img {
+  max-width: 100%;
+  display: block;
+}
+:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
+}
+.on-dark {
+  --focus: var(--yellow);
+}
+.wrap {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 0 28px;
+}
+
+/* Color-block bands */
+.band {
+  padding: 96px 0;
+  scroll-margin-top: 72px;
+}
+.band-blue {
+  background: var(--blue-deep);
+  color: #fff;
+}
+.band-paper2 {
+  background: var(--paper-2);
+}
+
+/* The four Euclid colors */
+.spine-strip {
+  display: flex;
+  height: 13px;
+  width: 100%;
+  border-top: 3px solid var(--paper);
+}
+.spine-strip span {
+  flex: 1;
+}
+.spine-strip .c1 {
+  background: var(--red);
+}
+.spine-strip .c2 {
+  background: var(--yellow);
+}
+.spine-strip .c3 {
+  background: var(--blue);
+}
+.spine-strip .c4 {
+  background: var(--ink);
+}
+
+/* Header */
+header {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  background: var(--paper);
+  border-bottom: var(--rule);
+}
+.nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 28px;
+  gap: 28px;
+  max-width: 1120px;
+  margin: 0 auto;
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  white-space: nowrap;
+  text-decoration: none;
+}
+.brand svg {
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+}
+.brand .name {
+  font-family: var(--display);
+  font-size: 1.3rem;
+  line-height: 1;
+  display: block;
+}
+.brand .tag {
+  display: block;
+  font-size: 0.72rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  font-weight: 600;
+  margin-top: 4px;
+}
+.nav-links {
+  display: flex;
+  gap: 26px;
+  align-items: center;
+}
+.nav-links a {
+  font-size: 0.98rem;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  padding: 4px 0;
+  border-bottom: 3px solid transparent;
+  transition: border-color 0.15s ease;
+}
+.nav-links a:hover,
+.nav-links a[aria-current="page"] {
+  border-bottom-color: var(--red);
+}
+.menu-toggle {
+  display: inline-flex;
+  background: var(--paper);
+  border: var(--rule);
+  border-radius: 0;
+  padding: 8px 14px;
+  font: inherit;
+  font-weight: 700;
+  color: var(--ink);
+  cursor: pointer;
+}
+@media (min-width: 1000px) {
+  .menu-toggle {
+    display: none;
+  }
+}
+@media (max-width: 999px) {
+  .brand .tag {
+    display: none;
+  }
+  .nav-links {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    background: var(--paper);
+    flex-direction: column;
+    align-items: flex-start;
+    padding: 20px 28px;
+    gap: 16px;
+    border-bottom: var(--rule);
+    display: none;
+  }
+  .nav-links.open {
+    display: flex;
+  }
+}
+
+/* Buttons: flat blocks */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 24px;
+  border-radius: 0;
+  font-family: var(--text);
+  font-weight: 700;
+  font-size: 1.02rem;
+  text-decoration: none;
+  border: var(--rule);
+  cursor: pointer;
+  line-height: 1.2;
+  transition:
+    transform 0.16s cubic-bezier(0.2, 0.8, 0.2, 1),
+    background-color 0.16s ease;
+}
+.btn:hover {
+  transform: translateY(-3px);
+}
+.btn:active {
+  transform: translateY(0);
+}
+.btn-primary {
+  background: var(--red);
+  color: #fff;
+}
+.btn-primary:hover {
+  background: #a92b22;
+}
+.band-blue .btn {
+  border-color: #fff;
+}
+
+/* Course hero */
+.course-hero {
+  padding: 64px 0 72px;
+}
+.crumb {
+  font-weight: 600;
+  margin: 0 0 28px;
+}
+.crumb a {
+  text-decoration-color: var(--yellow);
+  text-decoration-thickness: 3px;
+}
+.course-hero h1 {
+  font-size: clamp(2.3rem, 4.6vw, 3.9rem);
+  margin-bottom: 24px;
+}
+.course-intro {
+  font-size: 1.25rem;
+  color: var(--on-blue);
+  max-width: 34em;
+  min-height: 3.2em;
+}
+
+/* Topic list */
+.section-head {
+  max-width: 660px;
+  margin: 0 0 40px;
+}
+.section-head h2 {
+  font-size: clamp(1.9rem, 3.6vw, 2.9rem);
+  margin-bottom: 18px;
+}
+.section-head p {
+  font-size: 1.12rem;
+  max-width: 56ch;
+}
+.topics {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 28px;
+}
+.topic {
+  background: var(--paper);
+  border: var(--rule);
+  padding: 22px 24px;
+  min-width: 0;
+  scroll-margin-top: 84px;
+}
+.topic-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font-size: 1.3rem;
+  margin: 0 0 14px;
+}
+.topic-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.topic .topic-soon {
+  margin: 0;
+}
+.topic .tf-empty {
+  background: transparent;
+}
+
+/* Closing call to action */
+.course-cta {
+  padding: 64px 0;
+}
+.course-cta .wrap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 20px 32px;
+}
+.course-cta p {
+  font-family: var(--display);
+  font-size: clamp(1.3rem, 2.4vw, 1.8rem);
+  line-height: 1.2;
+  flex: 1 1 18em;
+}
+
+/* Footer */
+footer {
+  background: var(--ink);
+  color: #e8e8e4;
+  padding: 44px 0 32px;
+}
+.footer-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  justify-content: space-between;
+  align-items: center;
+}
+.footer-row p {
+  font-size: 0.95rem;
+}
+.footer-row a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.footer-row a:hover {
+  color: var(--yellow);
+}
+footer :focus-visible {
+  outline-color: var(--yellow);
+}
+.footer-credit {
+  text-align: center;
+  margin-top: 20px;
+  padding-top: 18px;
+  border-top: 1px solid #4a4a50;
+  font-size: 0.8rem;
+  color: #b9b9b4;
+}
+.footer-credit a {
+  color: inherit;
+}
+
+@media (max-width: 600px) {
+  .band {
+    padding: 64px 0;
+  }
+  .topic {
+    padding: 18px 16px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}

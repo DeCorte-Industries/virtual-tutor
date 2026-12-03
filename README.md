@@ -39,3 +39,15 @@ Each worked problem can have one YouTube video of Henry working it. The video sh
 3. Click **Save Pick 5!**. The change is live right away; no deploy is needed.
 
 Only the 11-character video ID is saved (validated in `netlify/functions/lib/top-five.mjs` with the same `parseYouTubeId` as the everyday math videos). Any other link is rejected with a message, and the page builds every YouTube URL itself. On the page, a video is a click-to-load facade (`pick5Video` in `public/js/top-five.js`): a lazy-loaded thumbnail and a play button. The `youtube-nocookie.com` player only loads when a visitor clicks, so videos don't slow the first load.
+
+## Algebra 1 course page
+
+`/algebra-1-tutor/` (`public/algebra-1-tutor/index.html`) lists Henry's Algebra 1 topics in his order, each with worked problems or a "Worked problems coming soon." placeholder. It is linked from the home page nav and Algebra 1 card and listed in `sitemap.xml`.
+
+The content is a static data file in the repo, `public/algebra-1-tutor/topics.json`, not an admin editor. Adding a topic or a problem is a data-only change, and it ships with the next deploy.
+
+- `topics` is an ordered list of `{ id, name, problems[] }`. The page numbers topics by position. `id` is a stable lowercase slug (it becomes the link anchor, `#topic-<id>`), so a topic can be renamed by changing only its `name`. A topic may carry `"provisional": true` while Henry is still confirming it (the topic names are copied from his handwritten list and are provisional; topics 5, 6, 10 and 11 have open questions).
+- Each topic holds up to 5 problems in the Pick 5! shape: `{ title, problem, steps[], answer, video }`. Text may use `\(` `\)` or `$$` for math (KaTeX loads only when needed). `video` is an 11-character YouTube ID, or empty for the "coming soon" box.
+- `netlify/functions/lib/algebra-course.mjs` validates the file (5-problem cap per topic, required fields, unique slug ids, text and video rules shared with Pick 5!). `tests/algebra-1-course.test.mjs` runs it over the shipped file on every `npm run check`, so bad data fails the gate before it ships. The Pick 5! cap (`TOP_FIVE_LIMITS`) is separate and unchanged.
+- `public/js/course-model.js` is the pure data-to-model step (tested on its own), `public/js/course-page.js` is the DOM glue, and `public/js/katex-loader.js` is the KaTeX loader (same pinned version and hashes as the one in `top-five.js`; a test keeps them in step). `public/css/course.css` holds the shared course-page styles.
+- The page draws its topics with JavaScript, like Pick 5!. Server-side prerendering (so crawlers see the topics without running JS) is a possible follow-up.

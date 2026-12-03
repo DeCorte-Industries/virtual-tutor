@@ -1,0 +1,27 @@
+{
+  "course": "Algebra 1",
+  "intro": "This is the gateway course to bigger, better, and more dynamic mathematics. It is the foundation! Take it seriously.",
+  "notes": "Topic names are copied exactly from Henry's handwritten list (scan page 1) and are PROVISIONAL. Henry still has open questions on topics 5, 6, 10 and 11 (marked provisional: true), and topic 2's punctuation and the intro's final wording are unconfirmed. To rename a topic, change only its name; keep its id so links stay stable. Each topic holds up to 5 problems in the Pick 5! shape: { title, problem, steps[], answer, video }. Text may use \\( \\) or $$ for math. video is an 11-character YouTube ID or empty.",
+  "topics": [
+    { "id": "number-systems-and-operations", "name": "Number Systems and Operations", "problems": [] },
+    {
+      "id": "variables-terms-expressions-properties",
+      "name": "Variables, Terms, Expressions and their Properties",
+      "problems": []
+    },
+    { "id": "linear-equations", "name": "Linear Equations", "problems": [] },
+    { "id": "multistep-equations", "name": "Multistep Equations", "problems": [] },
+    {
+      "id": "applications-systems-distance",
+      "name": "Applications / Systems / Distance",
+      "provisional": true,
+      "problems": []
+    },
+    { "id": "conversions-or-da", "name": "Conversions or DA", "provisional": true, "problems": [] },
+    { "id": "inequalities", "name": "Inequalities", "problems": [] },
+    { "id": "absolute-value", "name": "Absolute Value", "problems": [] },
+    { "id": "graphing-cartesian-plane", "name": "Graphing on Cartesian x-y plane", "problems": [] },
+    { "id": "variation", "name": "Variation", "provisional": true, "problems": [] },
+    { "id": "lines-and-slope", "name": "Lines & slope", "provisional": true, "problems": [] }
+  ]
+}
