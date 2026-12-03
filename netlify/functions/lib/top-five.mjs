@@ -1,19 +1,36 @@
 // "Pick 5" (issue #18; first built as "The Top Five" in issue #13): up to five
-// worked problems per subject, edited by Henry at /admin/ and shown on the home
-// page. Each problem can have a YouTube video of Henry working it, which joins
-// or replaces the typed problem. Only the 11-character video ID is stored.
+// worked problems per subject, edited by Henry at /admin/ and shown on each
+// subject's own page (Algebra 1 first, at /algebra-1-tutor/). Each problem can
+// have a YouTube video of Henry working it, which joins or replaces the typed
+// problem. Only the 11-character video ID is stored.
 //
-// The internal names (topFive key, /api/top-five, topFiveLoad/topFiveSave)
-// keep their original names so saved data and links keep working.
+// Per subject (PR #28): every subject has its own blob in store "site", under
+// key "pick5/<slug>", apart from the verse/notes "content" key, so saving one
+// editor never overwrites another. Slugs come only from PICK5_SUBJECTS below;
+// anything else is rejected before a key is built. The old single key
+// "topFive" (every subject in one record) is read-only legacy: Algebra 1 falls
+// back to it until its first per-subject save, and nothing deletes it.
 //
-// Stored in Netlify Blobs (store "site", key "topFive"), apart from the
-// verse/notes "content" key, so saving one editor never overwrites the other.
-// Everything here is pure or takes the blob store as an argument, so it can be
-// tested without the Netlify runtime.
+// The internal names (/api/top-five, topFiveLoad/topFiveSave) keep their
+// original names so links keep working. Everything here is pure or takes the
+// blob store as an argument, so it can be tested without the Netlify runtime.
 
 import { parseYouTubeId } from "./everyday-videos.mjs";
 
-export const TOP_FIVE_KEY = "topFive";
+// The one list of Pick 5! subjects. To add a subject: add it here, and give its page a
+// <section id="pick-5" data-subject="<slug>"> plus /js/top-five.js. The admin editor and
+// /api/top-five read this list, so no other code changes.
+export const PICK5_SUBJECTS = Object.freeze([
+  Object.freeze({ slug: "algebra-1", name: "Algebra 1", page: "/algebra-1-tutor/" }),
+]);
+
+// Not "topFive/<slug>": the local Blobs server (netlify dev, tests) stores keys as file paths, so a
+// "topFive/" folder can't sit next to the legacy "topFive" file (it fails with a 500).
+export const PICK5_KEY_PREFIX = "pick5/";
+// Read-only. Written by every save before PR #28; never written or deleted now.
+export const LEGACY_TOP_FIVE_KEY = "topFive";
+// The only subject that existed under the legacy key, so the only one that falls back to it.
+export const LEGACY_FALLBACK_SLUG = "algebra-1";
 
 export const TOP_FIVE_LIMITS = Object.freeze({
   subjects: 12,
@@ -26,11 +43,6 @@ export const TOP_FIVE_LIMITS = Object.freeze({
   step: 800,
   answer: 400,
 });
-
-// What visitors and the editor see before Henry saves anything.
-export function defaultTopFive() {
-  return { subjects: [{ id: "algebra-1", name: "Algebra 1", intro: "", problems: [] }], updatedAt: null };
-}
 
 // "Algebra 1" -> "algebra-1". Used as the subject's stable id and link anchor.
 export function slugify(name) {
@@ -144,42 +156,132 @@ export function normalizeTopFive(input) {
   return errors.length > 0 ? { ok: false, errors } : { ok: true, value: { subjects } };
 }
 
-// Reads the saved Pick 5, or the Algebra 1 starter if nothing is saved yet.
-export async function loadTopFive(store) {
-  const saved = await store.get(TOP_FIVE_KEY, { type: "json" });
-  if (!isObject(saved)) return defaultTopFive();
-  const result = normalizeTopFive(saved);
-  // Saved data always passed validation; if it somehow doesn't now, return it
-  // untouched rather than hide (and later overwrite) Henry's work.
-  const subjects = result.ok ? result.value.subjects : Array.isArray(saved.subjects) ? saved.subjects : [];
-  return { subjects, updatedAt: typeof saved.updatedAt === "string" ? saved.updatedAt : null };
+// ---------- Per-subject Pick 5! (PR #28) ----------
+// A "sheet" is one subject's Pick 5!, as visitors and the editor see it:
+//   { subject: slug, name, intro, problems: [...], updatedAt: ISO string or null }
+// The blob itself stores only { intro, problems, updatedAt }; the slug and name come from
+// PICK5_SUBJECTS, so renaming a subject there never needs a data migration.
+
+// Returns the PICK5_SUBJECTS entry for this exact slug, or null. Blob keys are only ever
+// built from a returned entry, so a request can't name an arbitrary key.
+export function findPick5Subject(slug, registry = PICK5_SUBJECTS) {
+  if (typeof slug !== "string") return null;
+  return registry.find((entry) => entry.slug === slug) ?? null;
 }
 
-export async function saveTopFive(store, input, now = new Date()) {
-  const result = normalizeTopFive(input);
+export const pick5Key = (subject) => `${PICK5_KEY_PREFIX}${subject.slug}`;
+
+export const emptySheet = (subject) => ({
+  subject: subject.slug,
+  name: subject.name,
+  intro: "",
+  problems: [],
+  updatedAt: null,
+});
+
+// Validates and cleans one subject's { intro, problems } with the same rules and
+// messages as before (normalizeTopFive), named after the registry's subject.
+// Returns { ok: true, value: { intro, problems } } or { ok: false, errors }.
+export function normalizeSheet(subject, input) {
+  if (!isObject(input)) return { ok: false, errors: ["The Pick 5! data is missing."] };
+  const result = normalizeTopFive({
+    subjects: [{ name: subject.name, intro: input.intro, problems: input.problems }],
+  });
   if (!result.ok) return result;
-  const value = { subjects: result.value.subjects, updatedAt: now.toISOString() };
-  await store.setJSON(TOP_FIVE_KEY, value);
-  return { ok: true, value };
+  const [{ intro, problems }] = result.value.subjects;
+  return { ok: true, value: { intro, problems } };
 }
 
-// ---------- Hook for /api/admin (netlify/functions/admin.mjs) ----------
-// admin.mjs checks the password first, then hands these actions here:
-//   { action: "topFiveLoad" }                  -> { ok, topFive }
-//   { action: "topFiveSave", topFive: {...} }  -> { ok, topFive } or 400 { error, errors }
+// Stored data always passed validation; if it somehow doesn't now, show it untouched
+// rather than hide (and later overwrite) Henry's work.
+function sheetFrom(subject, record) {
+  const result = normalizeSheet(subject, record);
+  const fallback = {
+    intro: typeof record.intro === "string" ? record.intro : "",
+    problems: Array.isArray(record.problems) ? record.problems : [],
+  };
+  const { intro, problems } = result.ok ? result.value : fallback;
+  const updatedAt = typeof record.updatedAt === "string" ? record.updatedAt : null;
+  return { subject: subject.slug, name: subject.name, intro, problems, updatedAt };
+}
 
+// True when the per-subject blob is missing (or not a record) and this subject is the one
+// that lived under the legacy key. Only then is the legacy key read at all.
+export const shouldReadLegacy = (subject, storedRecord) =>
+  !isObject(storedRecord) && subject.slug === LEGACY_FALLBACK_SLUG;
+
+// Picks what to show from the two reads. The per-subject blob always wins. Without it,
+// Algebra 1 shows its entry from the legacy record (matched by the saved id); any other
+// subject, or a legacy record that is missing or malformed, shows an empty sheet.
+export function resolveSheet(subject, storedRecord, legacyRecord) {
+  if (isObject(storedRecord)) return sheetFrom(subject, storedRecord);
+  if (!shouldReadLegacy(subject, storedRecord)) return emptySheet(subject);
+  const legacySubjects =
+    isObject(legacyRecord) && Array.isArray(legacyRecord.subjects) ? legacyRecord.subjects : [];
+  const legacyEntry = legacySubjects.find((entry) => isObject(entry) && entry.id === subject.slug);
+  if (!legacyEntry) return emptySheet(subject);
+  return sheetFrom(subject, { ...legacyEntry, updatedAt: legacyRecord.updatedAt });
+}
+
+// Strong reads, like the admin password (#20): getStore("site") defaults to eventual, and
+// an update can take up to 60s to reach every edge, so the editor could load stale problems
+// right after a save and then save over them.
+const strongJson = { type: "json", consistency: "strong" };
+
+export async function loadSheet(store, subject) {
+  const storedRecord = await store.get(pick5Key(subject), strongJson);
+  const legacyRecord = shouldReadLegacy(subject, storedRecord)
+    ? await store.get(LEGACY_TOP_FIVE_KEY, strongJson)
+    : null;
+  return resolveSheet(subject, storedRecord, legacyRecord);
+}
+
+// Writes only the per-subject key. Nothing is read first, so there is no read-modify-write.
+export async function saveSheet(store, subject, input, now = new Date()) {
+  const result = normalizeSheet(subject, input);
+  if (!result.ok) return result;
+  const record = { ...result.value, updatedAt: now.toISOString() };
+  await store.setJSON(pick5Key(subject), record);
+  return { ok: true, value: sheetFrom(subject, record) };
+}
+
+// ---------- Hooks for the functions ----------
+
+const UNKNOWN_SUBJECT = Object.freeze({ status: 400, body: { error: "Unknown Pick 5! subject." } });
+
+// GET /api/top-five                      -> { subjects: [{ slug, name, page }] } (the registry)
+// GET /api/top-five?subject=<slug>       -> the sheet, or 400 for a slug not in the registry
+export async function handlePublicTopFive(store, slug) {
+  if (slug === null) {
+    return {
+      status: 200,
+      body: { subjects: PICK5_SUBJECTS.map(({ slug: s, name, page }) => ({ slug: s, name, page })) },
+    };
+  }
+  const subject = findPick5Subject(slug);
+  if (!subject) return UNKNOWN_SUBJECT;
+  return { status: 200, body: await loadSheet(store, subject) };
+}
+
+// admin.mjs checks the password first, then hands these actions here:
+//   { action: "topFiveLoad", subject }                          -> { ok, topFive: sheet }
+//   { action: "topFiveSave", subject, topFive: { intro, problems } } -> { ok, topFive: sheet } or 400
 const ACTIONS = new Set(["topFiveLoad", "topFiveSave"]);
 
 export const isTopFiveAction = (action) => ACTIONS.has(action);
 
 export async function handleTopFiveAction(store, body, now = new Date()) {
-  if (body.action === "topFiveLoad") {
-    return { status: 200, body: { ok: true, topFive: await loadTopFive(store) } };
+  const subject = findPick5Subject(body.subject);
+  if (!subject) return UNKNOWN_SUBJECT;
+  switch (body.action) {
+    case "topFiveLoad":
+      return { status: 200, body: { ok: true, topFive: await loadSheet(store, subject) } };
+    case "topFiveSave": {
+      const result = await saveSheet(store, subject, body.topFive, now);
+      if (!result.ok) return { status: 400, body: { error: result.errors.join(" "), errors: result.errors } };
+      return { status: 200, body: { ok: true, topFive: result.value } };
+    }
+    default:
+      return { status: 400, body: { error: "Unknown action" } };
   }
-  if (body.action === "topFiveSave") {
-    const result = await saveTopFive(store, body.topFive, now);
-    if (!result.ok) return { status: 400, body: { error: result.errors.join(" "), errors: result.errors } };
-    return { status: 200, body: { ok: true, topFive: result.value } };
-  }
-  return { status: 400, body: { error: "Unknown action" } };
 }

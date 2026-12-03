@@ -183,6 +183,9 @@ img {
   background: var(--blue-deep);
   color: #fff;
 }
+.band-paper {
+  background: var(--paper);
+}
 .band-paper2 {
   background: var(--paper-2);
 }

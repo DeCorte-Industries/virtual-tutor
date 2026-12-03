@@ -67,6 +67,22 @@
     </div>
   </section>
 
+  <!-- Pick 5! (#18, per subject since PR #28): Henry's Algebra 1 worked problems and videos.
+       data-subject is this page's slug in PICK5_SUBJECTS (netlify/functions/lib/top-five.mjs);
+       top-five.js loads /api/top-five?subject=algebra-1. Edited at /admin/. -->
+  <section id="pick-5" class="band band-paper" data-subject="algebra-1" aria-labelledby="topFiveHeading">
+    <div class="wrap">
+      <div class="section-head">
+        <h2 id="topFiveHeading">Pick 5!</h2>
+        <p>For the moment you think, "If I could just see one like this worked out." Five Algebra 1 problems, worked step by step the way Henry works them in a session.</p>
+      </div>
+      <div class="tf-panel" id="topFivePanel" aria-live="polite">
+        <p class="tf-empty">Loading worked problems…</p>
+      </div>
+      <noscript><p class="tf-empty">Pick 5! needs JavaScript. Please turn it on to see Henry's worked problems.</p></noscript>
+    </div>
+  </section>
+
   <!-- The topics come from /algebra-1-tutor/topics.json, in Henry's order (course-page.js draws them).
        Adding problems to a topic is a data-only change. -->
   <section class="band band-paper2" aria-labelledby="topicsHeading">
@@ -100,8 +116,8 @@
   </div>
 </footer>
 
-<!-- Scripts run in this order. top-five.js is here only for the Pick 5! video slot; it does nothing
-     else on a page with no Pick 5! section. -->
+<!-- Scripts run in this order. top-five.js draws the Pick 5! section and provides the video slot
+     that course-page.js uses for topic problems. -->
 <script src="/js/top-five.js" defer></script>
 <script src="/js/katex-loader.js" defer></script>
 <script src="/js/course-model.js" defer></script>

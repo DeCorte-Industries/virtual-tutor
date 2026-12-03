@@ -83,7 +83,6 @@
 <!-- Fonts are self-hosted from /fonts/ (see "Fonts" in README.md). Preload the hero heading and body fonts. -->
 <link rel="preload" href="/fonts/bevan-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/source-serif-4-latin.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/css/top-five.css">
 <script>document.documentElement.classList.add("js")</script>
 <style>
   /* ---------- Fonts: self-hosted Bevan and Source Serif 4 (SIL OFL 1.1) ---------- */
@@ -134,7 +133,6 @@
 
   /* ---------- Color-block bands ---------- */
   .band{padding:96px 0;scroll-margin-top:72px;}
-  .anchor-alias{display:block;height:0;scroll-margin-top:72px;}
   .band-blue{background:var(--blue-deep);color:#fff;}
   .band-yellow{background:var(--yellow);color:var(--ink);}
   .band-paper{background:var(--paper);}
@@ -417,6 +415,9 @@
     *,*::before,*::after{animation:none !important;transition:none !important;scroll-behavior:auto !important;}
   }
 </style>
+<!-- Pick 5! moved to each subject's page (PR #28). Old links to /#pick-5, /#top-five and their
+     per-subject forms (#pick-5-algebra-1) go to Algebra 1, the only subject it held. -->
+<script>if (/^#(pick-5|top-five)(-|$)/.test(location.hash)) location.replace("/algebra-1-tutor/#pick-5");</script>
 </head>
 <body>
 
@@ -518,27 +519,6 @@
           <h3>Calculus AB</h3>
           <p>Limits, derivatives, and integrals — worked problem by problem, with AP exam pacing in mind.</p>
         </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- Pick 5 (#18; was "The Top Five", #13): worked problems and Henry's videos by subject.
-       Content: /api/top-five, edited at /admin/. The #top-five span keeps old links working:
-       it sits right at the section's top edge, so those links land where they always did. -->
-  <span id="top-five" class="anchor-alias" aria-hidden="true"></span>
-  <section id="pick-5" class="band band-paper2" aria-labelledby="topFiveHeading">
-    <div class="wrap">
-      <div class="section-head reveal">
-        <h2 id="topFiveHeading">Pick 5!</h2>
-        <p>For the moment you think, "If I could just see one like this worked out." Five problems per subject, worked step by step the way Henry works them in a session.</p>
-      </div>
-      <div class="tf-tabs" id="topFiveTabs" role="tablist" aria-label="Subjects" hidden></div>
-      <div class="tf-panel" id="topFivePanel" role="tabpanel" aria-live="polite">
-        <p class="tf-empty">Loading worked problems…</p>
-      </div>
-      <div class="tf-cta">
-        <p id="topFiveCtaText">Want more worked out with you? Book a lesson hour with Henry.</p>
-        <button type="button" class="btn btn-primary" data-cal-namespace="oneHourTopFive" data-cal-link="hoglesby/one-hour-tutoring" data-cal-config='{"layout":"month_view"}' aria-haspopup="dialog">Book a lesson hour <svg class="arr" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M2 8h11M9 3.5 13.5 8 9 12.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square"/></svg></button>
       </div>
     </div>
   </section>
@@ -840,7 +820,6 @@
     "introCallHero",
     "oneHourHero",
     "oneHourRates",
-    "oneHourTopFive",
     "introCallRates",
     "oneHourContact",
     "introCallContact",
@@ -1054,7 +1033,6 @@
     document.querySelectorAll('.reveal').forEach(el=>el.classList.add('in'));
   }
 </script>
-<script src="/js/top-five.js" defer></script>
 
 <script>
   // ---------- Everyday math videos (#12) ----------

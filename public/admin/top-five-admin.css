@@ -1,14 +1,22 @@
-/* "The Top Five" editor (issue #13). Uses the admin page's own tokens. */
+/* Pick 5! editor (issue #13; one subject at a time since PR #28). Uses the admin page's own tokens. */
 .tf-subject {
   border: 1px solid var(--line);
   border-radius: 12px;
   padding: 4px 16px 16px;
   margin: 16px 0;
 }
-.tf-subject > summary {
-  cursor: pointer;
-  font-weight: 600;
-  padding: 12px 0 4px;
+.tf-subject-label {
+  font-size: 1.05rem;
+  margin: 12px 0 4px;
+}
+#tfSubject {
+  width: 100%;
+  padding: 11px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
 }
 .tf-problem {
   border: 1px solid var(--line);

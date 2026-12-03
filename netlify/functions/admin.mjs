@@ -126,7 +126,8 @@ export default async (req, context) => {
     return json({ ok: true, content });
   }
 
-  // Pick 5 (#13, renamed in #18) has its own blob key and actions; see netlify/functions/lib/top-five.mjs.
+  // Pick 5 (#13, renamed in #18; per subject in PR #28) has its own blob keys and actions; see
+  // netlify/functions/lib/top-five.mjs. An unknown subject slug is a 400 there.
   if (isTopFiveAction(body.action)) {
     const result = await handleTopFiveAction(store, body);
     return json(result.body, result.status);

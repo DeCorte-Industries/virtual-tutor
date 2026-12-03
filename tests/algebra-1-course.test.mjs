@@ -303,8 +303,8 @@ test("the home page nav links to the Algebra 1 page", () => {
   assert.match(nav, /<a href="\/algebra-1-tutor\/">Algebra 1<\/a>/);
 });
 
-test("the home page still loads exactly one script from /js/ (course scripts stay off it)", () => {
-  assert.equal((home.match(/<script src="\/js\/[^"]+"/g) || []).length, 1);
+test("the home page loads no script from /js/ (course and Pick 5! scripts stay off it)", () => {
+  assert.equal((home.match(/<script src="\/js\/[^"]+"/g) || []).length, 0);
 });
 
 test("no course script writes HTML strings into the page", () => {

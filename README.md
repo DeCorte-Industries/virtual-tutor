@@ -37,23 +37,32 @@ Henry changes the `/admin/` password himself, under **Change password** on `/adm
 
 ### Pick 5!
 
-Pick 5! (issue #18) is the section first built as "The Top Five" (issue #13); its title gained the exclamation point before launch. The home page section is `#pick-5`; an alias anchor keeps old `#top-five` links working, and subject links work as `#pick-5-algebra-1` or `#top-five-algebra-1`. Internal names (`topFive` blob key, `/api/top-five`, `topFiveLoad`/`topFiveSave`, `top-five.*` files) keep the original name so saved data and links don't break.
+Pick 5! (issue #18) is the section first built as "The Top Five" (issue #13); its title gained the exclamation point before launch. Since PR #28 it lives on each subject's own page, not the home page: Algebra 1's is `#pick-5` on `/algebra-1-tutor/`. Old home page links (`/#pick-5`, `/#top-five`, `/#pick-5-algebra-1`, `/#top-five-algebra-1`) are sent there by a one-line script in the home page head. Internal names (`/api/top-five`, `topFiveLoad`/`topFiveSave`, `top-five.*` files) keep the original name so links don't break.
 
-Henry also edits Pick 5! at `/admin/`: up to five worked problems (problem, one solution step per line, optional answer) for each subject, starting with Algebra 1. He can add, rename, reorder, and remove subjects there. It is stored under its own blob key (`topFive`) so it never overwrites the verse and notes. The home page reads it from `/api/top-five`; the admin uses the `topFiveLoad` and `topFiveSave` actions on `/api/admin`. Validation lives in `netlify/functions/lib/top-five.mjs`. Math can be typed plainly (x², √, ≤) or as LaTeX inside `\(` `\)` or `\[` `\]`, which the page typesets with KaTeX (loaded only when needed).
+Henry edits Pick 5! at `/admin/`: pick the subject (it shows as "Algebra 1"), then up to five worked problems (problem, one solution step per line, optional answer) and a short intro. Each subject saves on its own. Validation lives in `netlify/functions/lib/top-five.mjs`. Math can be typed plainly (x², √, ≤) or as LaTeX inside `\(` `\)` or `\[` `\]`, which the page typesets with KaTeX (loaded only when needed).
+
+#### Subjects, blob keys and the old key
+
+- **One registry.** `PICK5_SUBJECTS` in `netlify/functions/lib/top-five.mjs` lists each subject's slug, name and page (`algebra-1`, "Algebra 1", `/algebra-1-tutor/` today). The public function, the admin actions and the admin's subject picker all read it.
+- **Adding a subject** is a registry entry plus its page: copy the `<section id="pick-5" data-subject="<slug>">` block from `/algebra-1-tutor/` and load `/css/top-five.css` and `/js/top-five.js`. A test checks that each registry subject's page carries its slug. No other code changes.
+- **Keys.** Each subject is its own blob in store `site`: `pick5/<slug>` (so `pick5/algebra-1`), holding `{ intro, problems, updatedAt }`. The slug is checked against the registry before a key is built, so an unknown slug gets HTTP 400 and can't name any other key. (Not `topFive/<slug>`: the local Blobs server used by `netlify dev` and the tests stores keys as file paths, and a `topFive/` folder can't sit next to the old `topFive` file.)
+- **API.** `GET /api/top-five?subject=<slug>` returns `{ subject, name, intro, problems, updatedAt }`; `GET /api/top-five` with no subject returns the registry. The admin sends `{ action: "topFiveLoad" | "topFiveSave", subject: "<slug>" }` to `/api/admin`.
+- **Migration, no manual step.** Before PR #28 every subject was saved together under the single key `topFive`. Until Algebra 1's first save under `pick5/algebra-1`, its reads fall back to the `algebra-1` entry in `topFive`. The first save writes only the new key; nothing deletes `topFive`, which stays as a read-only backup. No other subject ever reads it. Pick 5! reads use strong consistency, like the admin password, so the editor never loads a stale copy right after a save.
+- **Previews share this store.** Saving Pick 5! on a deploy preview writes production data, so test it locally, not on a preview.
 
 #### Adding Henry's Pick 5! videos
 
 Each worked problem can have one YouTube video of Henry working it. The video shows with the typed problem, or replaces it if the problem text is left blank. Until a problem has a video, the page shows a "video coming soon" box of the same 16:9 size, so adding videos later doesn't move the page.
 
 1. Henry uploads the video to YouTube (public or unlisted; embedding must be allowed, which is YouTube's default).
-2. Sign in at `/admin/`, open the subject under **Pick 5!**, and paste the video's link into the problem's **YouTube link** box. `youtube.com/watch?v=…`, `youtu.be/…`, `youtube.com/shorts/…` and `youtube-nocookie.com/embed/…` links all work. To add a video-only problem, click **Add problem**, paste the link, and give it a short title.
+2. Sign in at `/admin/`, choose the subject under **Pick 5!**, and paste the video's link into the problem's **YouTube link** box. `youtube.com/watch?v=…`, `youtu.be/…`, `youtube.com/shorts/…` and `youtube-nocookie.com/embed/…` links all work. To add a video-only problem, click **Add problem**, paste the link, and give it a short title.
 3. Click **Save Pick 5!**. The change is live right away; no deploy is needed.
 
 Only the 11-character video ID is saved (validated in `netlify/functions/lib/top-five.mjs` with the same `parseYouTubeId` as the everyday math videos). Any other link is rejected with a message, and the page builds every YouTube URL itself. On the page, a video is a click-to-load facade (`pick5Video` in `public/js/top-five.js`): a lazy-loaded thumbnail and a play button. The `youtube-nocookie.com` player only loads when a visitor clicks, so videos don't slow the first load.
 
 ## Algebra 1 course page
 
-`/algebra-1-tutor/` (`public/algebra-1-tutor/index.html`) lists Henry's Algebra 1 topics in his order, each with worked problems or a "Worked problems coming soon." placeholder. It is linked from the home page nav and Algebra 1 card and listed in `sitemap.xml`.
+`/algebra-1-tutor/` (`public/algebra-1-tutor/index.html`) lists Henry's Algebra 1 topics in his order, each with worked problems or a "Worked problems coming soon." placeholder. It is linked from the home page nav and Algebra 1 card and listed in `sitemap.xml`. It also carries the Algebra 1 Pick 5! (see above), above the topic list.
 
 The content is a static data file in the repo, `public/algebra-1-tutor/topics.json`, not an admin editor. Adding a topic or a problem is a data-only change, and it ships with the next deploy.
 

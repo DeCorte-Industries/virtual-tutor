@@ -13,7 +13,7 @@ globalThis.mwhCourse = (() => {
   const text = (value) => (typeof value === "string" ? value : "");
 
   // One Pick 5!-shaped problem. "soon" is true only for a typed problem with no steps, no
-  // answer and no video, matching the Pick 5! cards on the home page.
+  // answer and no video, matching the Pick 5! cards.
   function problemModel(raw, index) {
     const source = isObject(raw) ? raw : {};
     const steps = (Array.isArray(source.steps) ? source.steps : []).filter(
