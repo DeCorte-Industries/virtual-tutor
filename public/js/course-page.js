@@ -57,6 +57,7 @@
     head.append(make("span", "tf-num", String(topic.number)));
     head.append(make("span", "topic-name", topic.name));
     item.append(head);
+    if (topic.description) item.append(make("p", "topic-description", topic.description));
 
     if (topic.problems.length === 0) {
       item.append(make("p", "tf-empty topic-soon", topic.placeholder));

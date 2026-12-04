@@ -5,11 +5,13 @@
     {
       "id": "number-systems-and-operations",
       "name": "Number Systems and Operations",
+      "description": "In this unit we will set up the foundation of our math tool box! Number Systems We will see how each is different and how to perform operations on them!",
       "problems": []
     },
     {
       "id": "variables-terms-expressions-properties",
       "name": "Variables, Terms, Expressions and their Properties",
+      "description": "Here we go! We are beginning the great math hunt FINDING \"x\"! Very elusive is this little \"x\". We are going to combine them together PEMDAS - learn what it means!",
       "problems": []
     },
     {
@@ -20,6 +22,7 @@
     {
       "id": "multistep-equations",
       "name": "Multistep Equations",
+      "description": "These are equations, as you would think, that require two or three operations to solve. An introduction to Literal equation solving can be found as well.",
       "problems": []
     },
     {
@@ -35,31 +38,37 @@
     {
       "id": "distance",
       "name": "Distance",
+      "description": "D=rt, \\(\\sqrt{(x_2-x_1)^2 + (y_2-y_1)^2} = D\\) and other well known Formulas are derived and used in this section.",
       "problems": []
     },
     {
       "id": "conversions-or-da",
       "name": "Dimensional Analysis",
+      "description": "This is a Chemistry topic but we need it to get the correct units in our word problems.",
       "problems": []
     },
     {
       "id": "inequalities",
       "name": "Inequalities",
+      "description": "Sometimes things are not exact. Thus we have things called inequalities that give us a range of answers. Like if you are tightening a bolt on a car wheel it is not likely out on the road that each one is exactly as tight as the others. Until you get in to see the mechanic using a torque wrench you have some \"wiggle\" room.",
       "problems": []
     },
     {
       "id": "absolute-value",
       "name": "Absolute Value",
+      "description": "Absolute value means more than \"it\" can never be negative. We will explore equations with || and graph them as || and as inequalities with ||.",
       "problems": []
     },
     {
       "id": "graphing-cartesian-plane",
       "name": "Graphing on Cartesian x-y plane",
+      "description": "Revisiting the Cartesian Plane is so important. You will use this foundational cornerstone all the way through the rest of your time as a math student.",
       "problems": []
     },
     {
       "id": "variation",
       "name": "Direct, Inverse and Joint Variation",
+      "description": "We will explore Direct and Inverse Variation and how we solve applications with them.",
       "problems": []
     },
     {
@@ -70,27 +79,32 @@
     {
       "id": "functions-domain-range",
       "name": "Functions - Domain/Range",
+      "description": "Functions are important to study as they have real world applications",
       "problems": []
     },
     {
       "id": "systems",
       "name": "Systems",
+      "description": "Systems are great when you are looking for the break even point and other things. We get to see how more than one equation reacts on the graph.",
       "problems": []
     },
     {
       "id": "graphing-systems-inequalities",
       "name": "Graphing Systems of Inequalities",
+      "description": "If you like coloring this is your favorite topic. We will graph lines that are solid/dotted and shade above/below.",
       "provisional": true,
       "problems": []
     },
     {
       "id": "exponential-functions",
       "name": "Exponential Functions and Applications",
+      "description": "Sometimes things grow or decay at alarming nonlinear rates that we need equations to graph them. Exponentials are amazing tools for the above",
       "problems": []
     },
     {
       "id": "quadratics",
       "name": "Quadratics",
+      "description": "Last Section but one of my favorites, Graphing, Solving, Completing the square, QF, nonreal solution",
       "problems": []
     }
   ]

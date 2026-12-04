@@ -18,6 +18,7 @@ export const COURSE_LIMITS = Object.freeze({
   topics: 30,
   problemsPerTopic: 5,
   topicId: 60,
+  maxDescriptionChars: 400,
 });
 
 // Lowercase words joined by single hyphens: "linear-equations". An id is a topic's stable
@@ -27,7 +28,7 @@ const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 // Course-level fields only. Internal notes (provisional topic names, open questions) belong in
 // the README, not in the served topics.json — an unknown field such as "notes" is rejected.
 const COURSE_KEYS = ["course", "intro", "topics"];
-const TOPIC_KEYS = ["id", "name", "provisional", "problems"];
+const TOPIC_KEYS = ["id", "name", "description", "provisional", "problems"];
 const PROBLEM_KEYS = ["title", "problem", "steps", "answer", "video"];
 
 const isObject = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
@@ -108,6 +109,21 @@ function checkTopic(topic, index, seenIds, errors) {
   }
 
   checkText(topic, "name", label, { max: TOP_FIVE_LIMITS.subjectName, required: true }, errors);
+
+  // Optional unit blurb. Omitted or blank is fine; if present it must be text, at most
+  // maxDescriptionChars after trimming (the page shows the trimmed text).
+  if (topic.description !== undefined) {
+    if (!isText(topic.description)) {
+      errors.push(`${label}.description must be text.`);
+    } else {
+      const length = topic.description.trim().length;
+      if (length > COURSE_LIMITS.maxDescriptionChars) {
+        errors.push(
+          `${label}.description is ${length} characters; the limit is ${COURSE_LIMITS.maxDescriptionChars}.`,
+        );
+      }
+    }
+  }
 
   if (topic.provisional !== undefined && typeof topic.provisional !== "boolean") {
     errors.push(`${label}.provisional must be true or false.`);

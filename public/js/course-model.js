@@ -39,7 +39,8 @@ globalThis.mwhCourse = (() => {
   function topicModel(raw, index) {
     const source = isObject(raw) ? raw : {};
     const problems = (Array.isArray(source.problems) ? source.problems : []).map(problemModel);
-    return {
+    const description = text(source.description).trim();
+    const topic = {
       id: text(source.id),
       anchor: `topic-${text(source.id)}`,
       number: index + 1,
@@ -47,6 +48,8 @@ globalThis.mwhCourse = (() => {
       problems,
       placeholder: problems.length === 0 ? TOPIC_PLACEHOLDER : "",
     };
+    if (description) topic.description = description;
+    return topic;
   }
 
   // Returns { ok: true, course, intro, topics } or { ok: false, error }.

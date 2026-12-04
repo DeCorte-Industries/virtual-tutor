@@ -408,6 +408,11 @@ header {
   min-width: 0;
   overflow-wrap: anywhere;
 }
+.topic-description {
+  max-width: 62ch;
+  margin: 0 0 16px;
+  color: var(--ink);
+}
 .topic .topic-soon {
   margin: 0;
 }

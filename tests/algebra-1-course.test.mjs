@@ -158,6 +158,40 @@ test("validateCourse: a notes field on the course is rejected as unknown", () =>
   ]);
 });
 
+test("validateCourse: a topic with a description of 400 characters or fewer passes", () => {
+  const topic = {
+    ...fakeTopic("fake-one"),
+    description: "A unit blurb.".padEnd(COURSE_LIMITS.maxDescriptionChars, "x"),
+  };
+  assert.deepEqual(
+    { limit: COURSE_LIMITS.maxDescriptionChars, result: validateCourse(fakeCourse([topic])) },
+    { limit: 400, result: { ok: true } },
+  );
+});
+
+test("validateCourse: a non-string description is rejected", () => {
+  const topic = { ...fakeTopic("fake-one"), description: ["not text"] };
+  assert.deepEqual(errorsFor(fakeCourse([topic])), ["topics[0].description must be text."]);
+});
+
+test("validateCourse: a description longer than 400 characters is rejected with the limit named", () => {
+  const topic = { ...fakeTopic("fake-one"), description: "x".repeat(401) };
+  assert.deepEqual(errorsFor(fakeCourse([topic])), [
+    "topics[0].description is 401 characters; the limit is 400.",
+  ]);
+});
+
+test("validateCourse: an omitted or empty description is accepted", () => {
+  const omitted = fakeTopic("fake-one");
+  const empty = { ...fakeTopic("fake-two"), description: "   " };
+  assert.deepEqual(validateCourse(fakeCourse([omitted, empty])), { ok: true });
+});
+
+test("validateCourse: a topic field other than description is still rejected as unknown", () => {
+  const topic = { ...fakeTopic("fake-one"), blurb: "internal only" };
+  assert.deepEqual(errorsFor(fakeCourse([topic])), ['topics[0] has an unknown field "blurb".']);
+});
+
 // ---------- buildCourseModel ----------
 
 const model = (topics) => buildModel(fakeCourse(topics));
@@ -190,6 +224,20 @@ test("buildCourseModel: the intro and course name pass through unchanged", () =>
   assert.deepEqual(
     { course: built.course, intro: built.intro },
     { course: "Fake course", intro: "A fake intro line." },
+  );
+});
+
+test("buildCourseModel: a topic description is trimmed and passed through", () => {
+  const topic = { ...fakeTopic("fake-one"), description: "  A unit blurb.  " };
+  assert.equal(model([topic]).topics[0].description, "A unit blurb.");
+});
+
+test("buildCourseModel: an omitted or empty description is left off the topic", () => {
+  const omitted = fakeTopic("fake-one");
+  const empty = { ...fakeTopic("fake-two"), description: "   " };
+  assert.deepEqual(
+    model([omitted, empty]).topics.map((t) => Object.hasOwn(t, "description")),
+    [false, false],
   );
 });
 
@@ -305,6 +353,79 @@ test("the home page nav links to the Algebra 1 page", () => {
 
 test("the home page loads no script from /js/ (course and Pick 5! scripts stay off it)", () => {
   assert.equal((home.match(/<script src="\/js\/[^"]+"/g) || []).length, 0);
+});
+
+// ---------- Rendering a topic description ----------
+
+// Enough of a DOM for course-page.js to draw one topic. fetch is the one mock
+// (the outgoing request for topics.json). mwhKatex.typeset is a completion
+// signal, not something the test asserts on.
+class FakeElement {
+  constructor(tag) {
+    this.tagName = tag.toUpperCase();
+    this.children = [];
+    this.className = "";
+    this.textContent = "";
+    this.id = "";
+  }
+  append(...nodes) {
+    this.children.push(...nodes);
+  }
+  replaceChildren(...nodes) {
+    this.children = nodes;
+  }
+  find(predicate) {
+    if (predicate(this)) return this;
+    for (const child of this.children) {
+      const found = child.find?.(predicate);
+      if (found) return found;
+    }
+    return null;
+  }
+}
+
+test("course-page.js: a topic description is rendered as text, not HTML", async () => {
+  const introEl = new FakeElement("p");
+  introEl.id = "courseIntro";
+  const listEl = new FakeElement("ol");
+  listEl.id = "topicList";
+  const elements = { courseIntro: introEl, topicList: listEl };
+  let finish;
+  const drawn = new Promise((resolve) => {
+    finish = resolve;
+  });
+  const context = {
+    document: {
+      getElementById: (id) => elements[id] ?? null,
+      createElement: (tag) => new FakeElement(tag),
+    },
+    window: { location: { hash: "" } },
+    console: { error() {}, warn() {} },
+    fetch: async () => ({
+      ok: true,
+      json: async () => fakeCourse([{ ...fakeTopic("fake-one"), description: "<b>x</b>" }]),
+    }),
+  };
+  context.globalThis = context;
+  vm.runInNewContext(read("public/js/course-model.js"), context);
+  context.mwhKatex = { typeset: async () => finish() };
+  vm.runInNewContext(read("public/js/course-page.js"), context);
+  await drawn;
+
+  const description = listEl.find((el) => el.className === "topic-description");
+  const topic = listEl.children[0];
+  assert.deepEqual(
+    {
+      text: description?.textContent,
+      hasBoldTag: Boolean(description?.find((el) => el.tagName === "B")),
+      order: topic.children.map((el) => el.className),
+    },
+    {
+      text: "<b>x</b>",
+      hasBoldTag: false,
+      order: ["topic-head", "topic-description", "tf-empty topic-soon"],
+    },
+  );
 });
 
 test("no course script writes HTML strings into the page", () => {
