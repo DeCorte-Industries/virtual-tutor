@@ -88,20 +88,37 @@
       <p class="msg" id="videosMsg" role="status"></p>
     </form>
 
-    <!-- Pick 5 (#18; first built as Top Five in #13): editor lives in top-five-admin.js and saves separately. -->
+    <!-- Pick 5 (#18; first built as Top Five in #13; per subject in PR #28): editor lives in top-five-admin.js and saves separately. -->
     <section id="topFiveEditor" class="card" hidden>
       <h2>Pick 5!</h2>
-      <p class="hint">Up to five worked problems per subject, shown in "Pick 5!" on the home page. Each problem can have a YouTube video of you working it: paste its youtube.com or youtu.be link. The video shows with the typed problem, or on its own if you leave the problem text blank. A problem without a video shows a "video coming soon" box, and a subject with no problems shows a "coming soon" note. This section has its own Save button.</p>
+      <p class="hint">Up to five worked problems per subject, shown in "Pick 5!" on that subject's page. Pick the subject first; each one saves on its own. Each problem can have a YouTube video of you working it: paste its youtube.com or youtu.be link. The video shows with the typed problem, or on its own if you leave the problem text blank. A problem without a video shows a "video coming soon" box, and a subject with no problems shows a "coming soon" note. This section has its own Save button.</p>
       <p class="hint">Math: type it plainly (x² + 3x − 4 = 0, using the symbol buttons), or wrap LaTeX in \( and \) for typeset math, for example \(\frac{1}{2}x + 3 = 7\).</p>
       <div class="tf-symbols" id="tfSymbols" aria-label="Insert a math symbol"></div>
+      <div class="tf-field">
+        <label for="tfSubject">Subject</label>
+        <select id="tfSubject"></select>
+      </div>
       <div id="tfSubjects"></div>
-      <button type="button" class="tf-small" id="tfAddSubject">Add a subject</button>
       <div>
         <button type="button" id="tfSave">Save Pick 5!</button>
-        <a class="tf-view" href="/#pick-5" target="_blank" rel="noopener">View on the site</a>
+        <a class="tf-view" id="tfView" href="/algebra-1-tutor/#pick-5" target="_blank" rel="noopener">View on the site</a>
       </div>
       <p class="msg" id="tfMsg" role="status"></p>
     </section>
+
+    <!-- Change password (#20): stored as a salted hash in Netlify Blobs, so no deploy is needed. -->
+    <form id="passwordForm" class="card">
+      <h2>Change password</h2>
+      <p class="hint">Use at least 10 characters. The new password works right away, and the old one stops working.</p>
+      <label for="currentPassword">Current password</label>
+      <input id="currentPassword" type="password" autocomplete="current-password" required />
+      <label for="newPassword">New password</label>
+      <input id="newPassword" type="password" autocomplete="new-password" minlength="10" maxlength="256" required />
+      <label for="confirmPassword">New password again</label>
+      <input id="confirmPassword" type="password" autocomplete="new-password" minlength="10" maxlength="256" required />
+      <button type="submit" id="changePasswordBtn">Change password</button>
+      <p class="msg" id="passwordMsg" role="status"></p>
+    </form>
   </div>
 </main>
 <script>
@@ -335,6 +352,41 @@
     } catch (err) {
       if (err.status === 401) { showLogin(); return; }
       showVideosMessage('err', 'Could not save: ' + err.message, err.errors);
+    } finally { btn.disabled = false; }
+  });
+
+  // ---------- Change password (#20) ----------
+  const MIN_PASSWORD_LENGTH = 10;
+
+  function showPasswordMessage(kind, text) {
+    const msg = $('passwordMsg');
+    msg.className = 'msg' + (kind ? ' ' + kind : '');
+    msg.textContent = text;
+  }
+
+  $('passwordForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const newPassword = $('newPassword').value;
+    const confirmPassword = $('confirmPassword').value;
+    if (newPassword !== confirmPassword) { showPasswordMessage('err', "The two new passwords don't match."); return; }
+    if (newPassword.length < MIN_PASSWORD_LENGTH) {
+      showPasswordMessage('err', 'The new password needs at least ' + MIN_PASSWORD_LENGTH + ' characters.');
+      return;
+    }
+    const btn = $('changePasswordBtn');
+    btn.disabled = true;
+    showPasswordMessage('', 'Changing your password…');
+    try {
+      await api({ action: 'changePassword', currentPassword: $('currentPassword').value, newPassword, confirmPassword });
+      password = newPassword;
+      try { sessionStorage.setItem('adminPw', password); } catch (err) { console.warn('New password not remembered for this tab:', err.name); }
+      window.adminSession = { password };
+      document.dispatchEvent(new CustomEvent('admin:passwordchanged', { detail: { password } }));
+      $('passwordForm').reset();
+      showPasswordMessage('ok', 'Password changed. Use the new password next time you sign in.');
+    } catch (err) {
+      if (err.status === 401) { showLogin(); return; }
+      showPasswordMessage('err', 'Could not change the password: ' + err.message);
     } finally { btn.disabled = false; }
   });
 

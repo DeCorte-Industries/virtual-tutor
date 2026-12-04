@@ -1,12 +1,18 @@
 // Pick 5 (issue #18): "The Top Five" renamed, plus one optional YouTube video per
 // worked problem. Covers the stored data, the page markup, and the video slot
-// the home page builds (a click-to-load facade, or a placeholder).
+// each subject page builds (a click-to-load facade, or a placeholder). Pick 5!
+// moved from the home page to each subject's page in PR #28.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import vm from "node:vm";
 
-import { handleTopFiveAction, loadTopFive, normalizeTopFive } from "../netlify/functions/lib/top-five.mjs";
+import {
+  handleTopFiveAction,
+  loadSheet,
+  normalizeTopFive,
+  PICK5_SUBJECTS,
+} from "../netlify/functions/lib/top-five.mjs";
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const ID = "dQw4w9WgXcQ";
@@ -111,33 +117,31 @@ test("data saved before Pick 5 (no video field) still loads, with empty videos",
       updatedAt: "2026-11-02T00:00:00.000Z",
     },
   });
-  const loaded = await loadTopFive(store);
-  assert.equal(loaded.subjects[0].problems[0].video, "");
-  assert.equal(loaded.subjects[0].problems[0].problem, "2x = 8");
+  const loaded = await loadSheet(store, PICK5_SUBJECTS[0]);
+  assert.equal(loaded.problems[0].video, "");
+  assert.equal(loaded.problems[0].problem, "2x = 8");
 });
 
 test("the admin save action stores the video ID and the load action returns it", async () => {
   const store = memoryStore();
   const saved = await handleTopFiveAction(store, {
     action: "topFiveSave",
-    topFive: {
-      subjects: [{ name: "Algebra 1", problems: [{ problem: "2x = 8", video: `https://youtu.be/${ID}` }] }],
-    },
+    subject: "algebra-1",
+    topFive: { problems: [{ problem: "2x = 8", video: `https://youtu.be/${ID}` }] },
   });
   assert.equal(saved.status, 200);
-  assert.equal(JSON.parse(store.data.get("topFive")).subjects[0].problems[0].video, ID);
-  const loaded = await handleTopFiveAction(store, { action: "topFiveLoad" });
-  assert.equal(loaded.body.topFive.subjects[0].problems[0].video, ID);
+  assert.equal(JSON.parse(store.data.get("pick5/algebra-1")).problems[0].video, ID);
+  const loaded = await handleTopFiveAction(store, { action: "topFiveLoad", subject: "algebra-1" });
+  assert.equal(loaded.body.topFive.problems[0].video, ID);
 
   const bad = await handleTopFiveAction(store, {
     action: "topFiveSave",
-    topFive: {
-      subjects: [{ name: "Algebra 1", problems: [{ problem: "2x = 8", video: "https://vimeo.com/1" }] }],
-    },
+    subject: "algebra-1",
+    topFive: { problems: [{ problem: "2x = 8", video: "https://vimeo.com/1" }] },
   });
   assert.equal(bad.status, 400);
   // The failed save left the stored video alone.
-  assert.equal(JSON.parse(store.data.get("topFive")).subjects[0].problems[0].video, ID);
+  assert.equal(JSON.parse(store.data.get("pick5/algebra-1")).problems[0].video, ID);
 });
 
 test("user-facing messages say Pick 5!, not The Top Five", () => {
@@ -151,34 +155,65 @@ test("user-facing messages say Pick 5!, not The Top Five", () => {
 // ---------- Page markup ----------
 
 const home = read("public/index.html");
+const algebraPage = read("public/algebra-1-tutor/index.html");
 const adminPage = read("public/admin/index.html");
 
 test("the section is headed Pick 5! and has the #pick-5 anchor", () => {
-  assert.match(home, /<section id="pick-5"[^>]*aria-labelledby="topFiveHeading"/);
-  assert.match(home, /<h2 id="topFiveHeading">Pick 5!<\/h2>/);
-  assert.doesNotMatch(home, /The Top Five\./);
+  assert.match(algebraPage, /<section id="pick-5"[^>]*aria-labelledby="topFiveHeading"/);
+  assert.match(algebraPage, /<h2 id="topFiveHeading">Pick 5!<\/h2>/);
+  assert.doesNotMatch(algebraPage, /The Top Five\./);
 });
 
-test("old #top-five links still land on the section", () => {
-  // A zero-height alias right before the section, so it lands at the section's top edge.
-  assert.match(
-    home,
-    /<span id="top-five" class="anchor-alias" aria-hidden="true"><\/span>\s*<section id="pick-5"/,
+test("algebra-1-tutor page: its Pick 5! section names the algebra-1 subject slug", () => {
+  assert.match(algebraPage, /<section id="pick-5"[^>]*data-subject="algebra-1"/);
+});
+
+test("every subject page's data-subject slug is in PICK5_SUBJECTS, and every subject has a page", () => {
+  const pages = PICK5_SUBJECTS.map(
+    (s) => read(`public${s.page}index.html`).match(/data-subject="([^"]+)"/)?.[1],
   );
-  assert.equal(home.match(/id="top-five"/g).length, 1);
-  // The alias sits below the sticky nav like every section heading does.
-  assert.match(home, /\.anchor-alias\{[^}]*scroll-margin-top:72px/);
-  // Subject links work under both names: #pick-5-algebra-1 and #top-five-algebra-1.
-  const js = read("public/js/top-five.js");
-  assert.match(js, /#pick-5-\$\{s\.id\}/);
-  assert.match(js, /#top-five-\$\{s\.id\}/);
+  assert.deepEqual(
+    pages,
+    PICK5_SUBJECTS.map((s) => s.slug),
+  );
+});
+
+test("home page: it no longer has a Pick 5! section or loads top-five.js", () => {
+  assert.deepEqual(
+    { section: /id="pick-5"/.test(home), script: /top-five\.js/.test(home), css: /top-five\.css/.test(home) },
+    { section: false, script: false, css: false },
+  );
+});
+
+// Runs the home page's head redirect for a given hash; returns where it sent the visitor (or null).
+function homeRedirectFor(hash) {
+  const script = home.match(/<script>(if \(\/\^#\(pick-5[^<]+)<\/script>/)[1];
+  let target = null;
+  vm.runInNewContext(script, { location: { hash, replace: (url) => (target = url) } });
+  return target;
+}
+
+test("home page redirect: old #pick-5, #top-five and per-subject links go to the Algebra 1 Pick 5!", () => {
+  const old = ["#pick-5", "#top-five", "#pick-5-algebra-1", "#top-five-algebra-1"];
+  assert.deepEqual(
+    old.map(homeRedirectFor),
+    old.map(() => "/algebra-1-tutor/#pick-5"),
+  );
+});
+
+test("home page redirect: other anchors and look-alikes stay on the home page", () => {
+  const others = ["", "#rates", "#subjects", "#pick-50", "#top-fiver"];
+  assert.deepEqual(
+    others.map(homeRedirectFor),
+    others.map(() => null),
+  );
 });
 
 test("the admin says Pick 5! and links to #pick-5", () => {
   assert.match(adminPage, /<h2>Pick 5!<\/h2>/);
   assert.match(adminPage, /<button type="button" id="tfSave">Save Pick 5!<\/button>/);
-  assert.match(adminPage, /shown in "Pick 5!" on the home page/);
-  assert.match(adminPage, /href="\/#pick-5"/);
+  assert.match(adminPage, /shown in "Pick 5!" on that subject's page/);
+  assert.match(adminPage, /href="\/algebra-1-tutor\/#pick-5"/);
   assert.doesNotMatch(adminPage, /The Top Five|the Top Five/);
   assert.doesNotMatch(
     read("public/admin/top-five-admin.js"),
@@ -190,20 +225,30 @@ test("every user-facing Pick 5 has its exclamation point, with no doubled punctu
   const adminJs = read("public/admin/top-five-admin.js");
   const lib = read("netlify/functions/lib/top-five.mjs");
   // Strip comments so code notes and internal names don't count; only shown text does.
-  const shown = [home, adminPage]
+  const shown = [algebraPage, adminPage]
     .map((html) => html.replace(/<!--[\s\S]*?-->/g, ""))
     .concat([adminJs, lib].map((js) => js.replace(/\/\/.*$/gm, "")))
     .join("\n");
   assert.doesNotMatch(shown, /Pick 5(?!!)/, "a user-facing Pick 5 without the !");
   assert.doesNotMatch(shown, /Pick 5![.!?:,;]/, "doubled punctuation after Pick 5!");
-  assert.match(adminJs, /"Saved\. Pick 5! is live\."/);
+  assert.match(adminJs, /`Saved\. Pick 5! is live on the \$\{sheet\.name\} page\.`/);
   assert.match(adminJs, /"Sign out and lose your unsaved Pick 5! changes\?"/);
   assert.match(adminJs, /`Pick 5! didn't load: \$\{err\.message\}`/);
 });
 
-test("Pick 5 videos add no script request to the home page", () => {
-  assert.equal((home.match(/<script src="\/js\/[^"]+"/g) || []).length, 1);
-  assert.match(home, /<script src="\/js\/top-five\.js" defer><\/script>/);
+test("the admin Pick 5! editor has a labelled Subject picker", () => {
+  assert.match(adminPage, /<label for="tfSubject">Subject<\/label>\s*<select id="tfSubject"><\/select>/);
+});
+
+test("the admin Pick 5! editor sends the subject slug with every load and save", () => {
+  const adminJs = read("public/admin/top-five-admin.js");
+  assert.deepEqual(
+    {
+      load: /action: "topFiveLoad", subject: slug/.test(adminJs),
+      save: /action: "topFiveSave", subject: slug/.test(adminJs),
+    },
+    { load: true, save: true },
+  );
 });
 
 test("video slots and placeholders reserve a 16:9 box so nothing shifts", () => {

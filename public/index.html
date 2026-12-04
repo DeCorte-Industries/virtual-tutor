@@ -83,7 +83,6 @@
 <!-- Fonts are self-hosted from /fonts/ (see "Fonts" in README.md). Preload the hero heading and body fonts. -->
 <link rel="preload" href="/fonts/bevan-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/source-serif-4-latin.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/css/top-five.css">
 <script>document.documentElement.classList.add("js")</script>
 <style>
   /* ---------- Fonts: self-hosted Bevan and Source Serif 4 (SIL OFL 1.1) ---------- */
@@ -134,7 +133,6 @@
 
   /* ---------- Color-block bands ---------- */
   .band{padding:96px 0;scroll-margin-top:72px;}
-  .anchor-alias{display:block;height:0;scroll-margin-top:72px;}
   .band-blue{background:var(--blue-deep);color:#fff;}
   .band-yellow{background:var(--yellow);color:var(--ink);}
   .band-paper{background:var(--paper);}
@@ -208,8 +206,6 @@
   .btn-teal:hover{background:#FFD24D;}
   .btn-ghost{background:transparent;color:var(--ink);}
   .btn-ghost:hover{background:var(--paper-2);}
-  .btn-static{cursor:default;}
-  .btn-static:hover{transform:none;background:transparent;}
   .band-blue .btn,.hero .btn{border-color:#fff;}
 
   /* ---------- Hero: the proof ---------- */
@@ -297,8 +293,35 @@
   @media(min-width:900px){.rate-details{grid-template-columns:1fr 1fr;}}
   .contact-card h3{font-family:var(--display);font-weight:400;font-size:1.5rem;margin-bottom:14px;}
   .contact-card p{margin:0 0 16px;}
-  .zelle-pay{display:flex;flex-wrap:wrap;align-items:center;gap:16px 24px;margin-top:20px;}
-  .zelle-qr{width:200px;max-width:100%;height:auto;}
+  .pay-band{
+    margin-top:48px;
+    border:var(--rule);
+    background:var(--yellow);
+    display:grid;
+    gap:0;
+    grid-template-columns:1fr;
+  }
+  @media(min-width:800px){
+    .pay-band{grid-template-columns:auto 1fr;}
+    .pay-band .pay-qr{border-right:var(--rule);}
+  }
+  .pay-qr{margin:0;background:#fff;padding:20px 28px 16px;text-align:center;min-width:0;}
+  .pay-qr .zelle-qr{width:180px;max-width:100%;height:auto;margin:0 auto;display:block;}
+  .pay-qr figcaption{font-family:var(--display);font-weight:400;font-size:1.05rem;margin-top:12px;line-height:1.2;}
+  .pay-steps{padding:26px 28px;background:var(--yellow);min-width:0;}
+  .pay-steps h3{font-family:var(--display);font-weight:400;font-size:1.3rem;margin:0 0 14px;}
+  .pay-steps ol{margin:0 0 18px;padding:0;list-style:none;display:grid;gap:10px;}
+  .pay-steps li{display:grid;grid-template-columns:28px 1fr;gap:10px;align-items:start;}
+  .pay-num{
+    width:28px;height:28px;display:grid;place-items:center;border:2px solid var(--ink);
+    background:#fff;font-family:var(--display);font-size:1rem;line-height:1;
+  }
+  .pay-recipient{
+    display:inline-block;max-width:100%;border:var(--rule);background:var(--paper);padding:10px 14px;
+    font-weight:700;margin:0 0 12px;
+  }
+  .pay-recipient .nowrap{white-space:nowrap;}
+  .pay-steps .form-note{margin:0;}
 
   /* ---------- Availability ---------- */
   .avail-list{list-style:none;margin:0;padding:0;border-top:var(--rule);}
@@ -417,6 +440,9 @@
     *,*::before,*::after{animation:none !important;transition:none !important;scroll-behavior:auto !important;}
   }
 </style>
+<!-- Pick 5! moved to each subject's page (PR #28). Old links to /#pick-5, /#top-five and their
+     per-subject forms (#pick-5-algebra-1) go to Algebra 1, the only subject it held. -->
+<script>if (/^#(pick-5|top-five)(-|$)/.test(location.hash)) location.replace("/algebra-1-tutor/#pick-5");</script>
 </head>
 <body>
 
@@ -437,6 +463,7 @@
     <button class="menu-toggle" id="menuToggle" aria-expanded="false" aria-controls="navLinks">Menu</button>
     <div class="nav-links" id="navLinks">
       <a href="#subjects">Subjects</a>
+      <a href="/algebra-1-tutor/">Algebra 1</a>
       <a href="#rates">Rates</a>
       <a href="#about">About</a>
       <a href="#testimonials">Reviews</a>
@@ -494,7 +521,7 @@
       <div class="ladder reveal">
         <div class="course-card c-red">
           <span class="step">1</span>
-          <h3>Algebra 1</h3>
+          <h3><a href="/algebra-1-tutor/">Algebra 1</a></h3>
           <p>Variables, linear equations, and functions — the foundation everything after this is built on.</p>
         </div>
         <div class="course-card c-yellow">
@@ -517,27 +544,6 @@
           <h3>Calculus AB</h3>
           <p>Limits, derivatives, and integrals — worked problem by problem, with AP exam pacing in mind.</p>
         </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- Pick 5 (#18; was "The Top Five", #13): worked problems and Henry's videos by subject.
-       Content: /api/top-five, edited at /admin/. The #top-five span keeps old links working:
-       it sits right at the section's top edge, so those links land where they always did. -->
-  <span id="top-five" class="anchor-alias" aria-hidden="true"></span>
-  <section id="pick-5" class="band band-paper2" aria-labelledby="topFiveHeading">
-    <div class="wrap">
-      <div class="section-head reveal">
-        <h2 id="topFiveHeading">Pick 5!</h2>
-        <p>For the moment you think, "If I could just see one like this worked out." Five problems per subject, worked step by step the way Henry works them in a session.</p>
-      </div>
-      <div class="tf-tabs" id="topFiveTabs" role="tablist" aria-label="Subjects" hidden></div>
-      <div class="tf-panel" id="topFivePanel" role="tabpanel" aria-live="polite">
-        <p class="tf-empty">Loading worked problems…</p>
-      </div>
-      <div class="tf-cta">
-        <p id="topFiveCtaText">Want more worked out with you? Book a lesson hour with Henry.</p>
-        <button type="button" class="btn btn-primary" data-cal-namespace="oneHourTopFive" data-cal-link="hoglesby/one-hour-tutoring" data-cal-config='{"layout":"month_view"}' aria-haspopup="dialog">Book a lesson hour <svg class="arr" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M2 8h11M9 3.5 13.5 8 9 12.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square"/></svg></button>
       </div>
     </div>
   </section>
@@ -604,11 +610,22 @@
           <h3>Payment &amp; cancellation</h3>
           <p>Payment is due upfront, by the Sunday before the week of your scheduled session(s), via Zelle to Henry Oglesby at 470-841-2774.</p>
           <p style="margin-bottom:0;">Need to reschedule? Give at least 48 hours' notice using the link in your booking confirmation, or email <a href="mailto:info@mathwithhenry.com">info@mathwithhenry.com</a>. Without that notice, payment is forfeited and a new session requires new payment. Outside of emergencies, booked sessions aren't cancelled.</p>
-          <div class="zelle-pay">
-            <span class="btn btn-ghost btn-static" style="overflow-wrap:anywhere;text-align:center;" aria-label="Pay with Zelle to Henry Oglesby at 470-841-2774">Zelle · Henry Oglesby · 470-841-2774</span>
-            <img class="zelle-qr" src="images/zelle-qr.webp" width="400" height="421" alt="Zelle QR code to pay Henry Oglesby" loading="lazy" decoding="async" />
-          </div>
-          <p class="form-note" style="margin-top:10px;margin-bottom:0;">The Zelle button is for reference only — Zelle payments are sent directly through your own banking app, not through a link.</p>
+        </div>
+      </div>
+      <div class="pay-band">
+        <figure class="pay-qr">
+          <img class="zelle-qr" src="images/zelle-qr.webp" width="400" height="421" alt="Zelle QR code to pay Henry Oglesby" loading="lazy" decoding="async" />
+          <figcaption>Fig. 3. Scan in your banking app.</figcaption>
+        </figure>
+        <div class="pay-steps">
+          <h3>Pay with Zelle</h3>
+          <ol>
+            <li><span class="pay-num">1</span><span>Open Zelle in your banking app.</span></li>
+            <li><span class="pay-num">2</span><span>Scan this code, or send to the recipient below.</span></li>
+            <li><span class="pay-num">3</span><span>Pay by the Sunday before the session week.</span></li>
+          </ol>
+          <p class="pay-recipient">Zelle · Henry Oglesby · <span class="nowrap">470-841-2774</span></p>
+          <p class="form-note">There is no pay link on this page — payments go through your own banking app.</p>
         </div>
       </div>
     </div>
@@ -839,7 +856,6 @@
     "introCallHero",
     "oneHourHero",
     "oneHourRates",
-    "oneHourTopFive",
     "introCallRates",
     "oneHourContact",
     "introCallContact",
@@ -1053,7 +1069,6 @@
     document.querySelectorAll('.reveal').forEach(el=>el.classList.add('in'));
   }
 </script>
-<script src="/js/top-five.js" defer></script>
 
 <script>
   // ---------- Everyday math videos (#12) ----------

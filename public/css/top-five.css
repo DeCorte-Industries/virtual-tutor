@@ -1,40 +1,6 @@
-/* "Pick 5" (issue #18; was "The Top Five", #13): worked problems by subject. Uses the site's
-   tokens from index.html (--ink, --rule, --red, --yellow, --paper, --display). */
-.tf-tabs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0;
-  margin: 0 0 28px;
-  border-left: var(--rule);
-}
-/* Tabs only show once there are two or more subjects. */
-.tf-tabs[hidden] {
-  display: none;
-}
-.tf-tab {
-  font: inherit;
-  font-weight: 700;
-  padding: 12px 20px;
-  background: var(--paper);
-  color: var(--ink);
-  border: var(--rule);
-  border-left: 0;
-  margin-top: -3px;
-  cursor: pointer;
-}
-.tf-tab:hover {
-  background: var(--yellow);
-}
-.tf-tab[aria-selected="true"] {
-  background: var(--ink);
-  color: #fff;
-}
-.tf-subject {
-  font-family: var(--display);
-  font-weight: 400;
-  font-size: clamp(1.5rem, 2.6vw, 2rem);
-  margin: 0 0 10px;
-}
+/* "Pick 5" (issue #18; was "The Top Five", #13): one subject's worked problems on its page
+   (PR #28). Uses the site's tokens from course.css (--ink, --rule, --red, --yellow, --paper,
+   --display). */
 .tf-intro {
   max-width: 62ch;
   margin: 0 0 24px;
@@ -220,23 +186,8 @@
   overflow-y: hidden;
   padding: 4px 0;
 }
-.tf-cta {
-  margin-top: 36px;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 16px 24px;
-}
-.tf-cta p {
-  font-weight: 600;
-  max-width: 46ch;
-}
 @media (max-width: 599px) {
   .tf-problem {
     padding: 18px 16px;
-  }
-  .tf-cta .btn {
-    width: 100%;
-    justify-content: center;
   }
 }

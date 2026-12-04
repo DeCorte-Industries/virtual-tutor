@@ -1,17 +1,18 @@
-// "Pick 5" (issue #18; was "The Top Five", #13): worked problems by subject on
-// the home page, each with Henry's YouTube video or a "coming soon" placeholder
-// (see pick5Video below). Content comes from /api/top-five and is
-// edited by Henry at /admin/. All of Henry's text is inserted with textContent,
-// never as HTML.
+// "Pick 5" (issue #18; was "The Top Five", #13): one subject's worked problems on
+// that subject's page (PR #28), each with Henry's YouTube video or a "coming soon"
+// placeholder (see pick5Video below). The page names its subject with
+// <section id="pick-5" data-subject="<slug>">; content comes from
+// /api/top-five?subject=<slug> and is edited by Henry at /admin/. All of Henry's
+// text is inserted with textContent, never as HTML.
 
 // ---------- Pick 5 video slot (issue #18) ----------
 // The video slot shown with each worked problem.
 // A saved video becomes a click-to-load facade: a lazy-loaded thumbnail and a
 // play button. The YouTube player (youtube-nocookie.com) only loads when the
-// visitor clicks, so the home page never pays for an iframe up front. With no
+// visitor clicks, so the page never pays for an iframe up front. With no
 // video yet, the slot is a "coming soon" placeholder of the same 16:9 size.
 // Only 11-character YouTube IDs are used, and every URL is built here.
-// Kept in this file (not its own script) so the home page makes no extra request;
+// Kept in this file (not its own script) so a page makes no extra request;
 // tests run it on its own through globalThis.pick5Video.
 globalThis.pick5Video = (() => {
   const YOUTUBE_ID = /^[A-Za-z0-9_-]{11}$/;
@@ -75,10 +76,9 @@ globalThis.pick5Video = (() => {
   const section = document.getElementById("pick-5");
   if (!section) return;
 
-  const tabList = document.getElementById("topFiveTabs");
+  const slug = section.dataset.subject;
   const panel = document.getElementById("topFivePanel");
-  const ctaText = document.getElementById("topFiveCtaText");
-  const FALLBACK = { subjects: [{ id: "algebra-1", name: "Algebra 1", intro: "", problems: [] }] };
+  const FALLBACK = { name: "", intro: "", problems: [] };
 
   // KaTeX is only fetched when Henry's text uses LaTeX delimiters: \( \), \[ \] or $$ $$.
   // A single $ is not a delimiter, so prices like "$50" are never treated as math.
@@ -189,22 +189,20 @@ globalThis.pick5Video = (() => {
 
   function renderSubject(subject) {
     panel.replaceChildren();
-    panel.append(make("h3", "tf-subject", subject.name));
     if (subject.intro) panel.append(make("p", "tf-intro", subject.intro));
 
     const problems = Array.isArray(subject.problems) ? subject.problems : [];
     if (problems.length === 0) {
+      const name = subject.name || "worked";
       panel.append(
         make(
           "p",
           "tf-empty",
-          `Henry is working out the first ${subject.name} problems now. Check back soon, or book a lesson hour and work through yours live.`,
+          `Henry is working out the first ${name} problems now. Check back soon, or book a lesson hour and work through yours live.`,
         ),
       );
       const soon = make("div", "tf-empty-videos");
-      soon.append(
-        globalThis.pick5Video.slot(document, "", "", `Henry's ${subject.name} videos are coming soon.`),
-      );
+      soon.append(globalThis.pick5Video.slot(document, "", "", `Henry's ${name} videos are coming soon.`));
       panel.append(soon);
     } else {
       const list = make("ol", "tf-problems");
@@ -213,68 +211,18 @@ globalThis.pick5Video = (() => {
       });
       panel.append(list);
     }
-
-    ctaText.textContent = `Want more ${subject.name} worked out with you? Book a lesson hour with Henry.`;
     typeset(panel);
   }
 
-  function selectTab(subjects, index, focus) {
-    tabList.querySelectorAll("[role=tab]").forEach((tab, i) => {
-      const selected = i === index;
-      tab.setAttribute("aria-selected", String(selected));
-      tab.tabIndex = selected ? 0 : -1;
-      if (selected) {
-        panel.setAttribute("aria-labelledby", tab.id);
-        if (focus) tab.focus();
-      }
-    });
-    renderSubject(subjects[index]);
-  }
-
-  function render(data) {
-    const subjects = (data && Array.isArray(data.subjects) ? data.subjects : []).filter((s) => s?.name);
-    if (subjects.length === 0) {
-      panel.replaceChildren(make("p", "tf-empty", "Henry's worked problems are coming soon."));
-      return;
-    }
-
-    tabList.replaceChildren();
-    tabList.hidden = subjects.length < 2;
-    subjects.forEach((subject, i) => {
-      const tab = make("button", "tf-tab", subject.name);
-      tab.type = "button";
-      tab.id = `pick-5-tab-${subject.id || i}`;
-      tab.setAttribute("role", "tab");
-      tab.setAttribute("aria-controls", "topFivePanel");
-      tab.addEventListener("click", () => selectTab(subjects, i, false));
-      tabList.append(tab);
-    });
-    tabList.addEventListener("keydown", (e) => {
-      if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
-      const tabs = [...tabList.querySelectorAll("[role=tab]")];
-      const current = tabs.indexOf(document.activeElement);
-      if (current < 0) return;
-      const next = (current + (e.key === "ArrowRight" ? 1 : -1) + tabs.length) % tabs.length;
-      selectTab(subjects, next, true);
-    });
-
-    // A link like mathwithhenry.com/#pick-5-algebra-1 opens that subject. The
-    // old #top-five-algebra-1 form still works.
-    const openFromHash = () => {
-      const hash = window.location.hash;
-      const index = subjects.findIndex((s) => hash === `#pick-5-${s.id}` || hash === `#top-five-${s.id}`);
-      if (index >= 0) {
-        selectTab(subjects, index, false);
-        section.scrollIntoView();
-      }
-      return index;
-    };
-    if (openFromHash() < 0) selectTab(subjects, 0, false);
-    window.addEventListener("hashchange", openFromHash);
-  }
-
-  fetch("/api/top-five", { headers: { Accept: "application/json" } })
-    .then((res) => (res.ok ? res.json() : FALLBACK))
-    .catch(() => FALLBACK)
-    .then(render);
+  // A failed load shows the "coming soon" state and is logged, not hidden.
+  fetch(`/api/top-five?subject=${encodeURIComponent(slug)}`, { headers: { Accept: "application/json" } })
+    .then((res) => {
+      if (res.ok) return res.json();
+      throw new Error(`/api/top-five answered ${res.status}`);
+    })
+    .catch((err) => {
+      console.error(`Pick 5! didn't load: ${err.message}`);
+      return FALLBACK;
+    })
+    .then(renderSubject);
 })();

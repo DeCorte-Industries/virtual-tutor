@@ -1,13 +1,13 @@
-// "Pick 5" editor (issue #13, renamed and given video links in #18). Loaded by /admin/ next to the verse and
-// notes editor. It waits for that page's sign-in, then loads and saves through
-// /api/admin with the actions "topFiveLoad" and "topFiveSave". The server
-// (netlify/functions/lib/top-five.mjs) validates everything again.
+// "Pick 5" editor (issue #13, renamed and given video links in #18, per subject in PR #28). Loaded by
+// /admin/ next to the verse and notes editor. It waits for that page's sign-in, reads the subject list
+// from GET /api/top-five, then loads and saves one subject at a time through /api/admin with the
+// actions "topFiveLoad" and "topFiveSave", each carrying the subject's slug. The server
+// (netlify/functions/lib/top-five.mjs) checks the slug and validates everything again.
 (() => {
   const root = document.getElementById("topFiveEditor");
   if (!root) return;
 
   const MAX_PROBLEMS = 5;
-  const MAX_SUBJECTS = 12;
   const SYMBOLS = [
     "²",
     "³",
@@ -31,13 +31,15 @@
   ];
 
   const list = document.getElementById("tfSubjects");
-  const addSubjectBtn = document.getElementById("tfAddSubject");
+  const subjectSelect = document.getElementById("tfSubject");
+  const viewLink = document.getElementById("tfView");
   const saveBtn = document.getElementById("tfSave");
   const msg = document.getElementById("tfMsg");
 
   let password = null;
-  let subjects = [];
-  let openIndex = 0;
+  let registry = []; // [{ slug, name, page }] from GET /api/top-five
+  let slug = null; // the subject being edited
+  let sheet = { name: "", intro: "", problems: [] };
   let dirty = false;
   let lastField = null;
 
@@ -194,23 +196,15 @@
     return box;
   }
 
-  function renderSubject(subject, s) {
-    const details = make("details", { className: "tf-subject" });
-    details.open = s === openIndex;
-    details.addEventListener("toggle", () => {
-      if (details.open) openIndex = s;
-    });
+  function render() {
+    const s = 0;
+    const subject = sheet;
     const count = subject.problems.length;
-    details.append(
-      make("summary", {}, `${subject.name || "New subject"} (${count} of ${MAX_PROBLEMS} problems)`),
+    const box = make("div", { className: "tf-subject" });
+    box.append(
+      make("h3", { className: "tf-subject-label" }, `${subject.name} (${count} of ${MAX_PROBLEMS} problems)`),
     );
-
-    details.append(
-      field(`tf-${s}-name`, "Subject name", subject.name, 60, (v) => {
-        subject.name = v;
-      }),
-    );
-    details.append(
+    box.append(
       field(
         `tf-${s}-intro`,
         "Short intro (optional)",
@@ -223,11 +217,9 @@
         "One or two lines shown above this subject's problems.",
       ),
     );
-
     subject.problems.forEach((_, p) => {
-      details.append(renderProblem(subject, s, p));
+      box.append(renderProblem(subject, s, p));
     });
-
     const row = make("div", { className: "tf-row" });
     row.append(
       smallButton(
@@ -242,75 +234,72 @@
         },
         count >= MAX_PROBLEMS,
       ),
-      smallButton(
-        "Move subject up",
-        () => {
-          move(subjects, s, s - 1);
-          openIndex = s - 1;
-          markDirty();
-          render();
-        },
-        s === 0,
-      ),
-      smallButton(
-        "Move subject down",
-        () => {
-          move(subjects, s, s + 1);
-          openIndex = s + 1;
-          markDirty();
-          render();
-        },
-        s === subjects.length - 1,
-      ),
-      smallButton("Remove subject", () => {
-        const label = subject.name || "this subject";
-        if (!window.confirm(`Remove ${label} and all of its problems? This can't be undone after you save.`))
-          return;
-        subjects.splice(s, 1);
-        openIndex = 0;
-        markDirty();
-        render();
-      }),
     );
-    details.append(row);
-    return details;
+    box.append(row);
+    list.replaceChildren(box);
   }
 
-  function render() {
-    list.replaceChildren(...subjects.map(renderSubject));
-    addSubjectBtn.disabled = subjects.length >= MAX_SUBJECTS;
-  }
-
-  function load(topFive) {
-    subjects = (topFive.subjects || []).map((s) => ({
-      name: s.name || "",
-      intro: s.intro || "",
-      problems: (s.problems || []).map((p) => ({
+  function load(loaded) {
+    sheet = {
+      name: loaded.name || "",
+      intro: loaded.intro || "",
+      problems: (loaded.problems || []).map((p) => ({
         title: p.title || "",
         problem: p.problem || "",
         steps: Array.isArray(p.steps) ? p.steps.slice() : [],
         answer: p.answer || "",
         video: videoLink(p.video),
       })),
-    }));
+    };
     dirty = false;
     render();
   }
 
   function payload() {
     return {
-      subjects: subjects.map((s) => ({
-        name: s.name,
-        intro: s.intro,
-        problems: s.problems.map((p) => ({
-          title: p.title,
-          problem: p.problem,
-          steps: p.steps,
-          answer: p.answer,
-          video: p.video,
-        })),
+      intro: sheet.intro,
+      problems: sheet.problems.map((p) => ({
+        title: p.title,
+        problem: p.problem,
+        steps: p.steps,
+        answer: p.answer,
+        video: p.video,
       })),
     };
+  }
+
+  function showSubjectChoice() {
+    subjectSelect.replaceChildren(
+      ...registry.map((entry) => {
+        const option = make("option", { value: entry.slug }, entry.name);
+        option.selected = entry.slug === slug;
+        return option;
+      }),
+    );
+    const entry = registry.find((e) => e.slug === slug);
+    viewLink.href = `${entry.page}#pick-5`;
+  }
+
+  async function loadSubject(nextSlug) {
+    slug = nextSlug;
+    showSubjectChoice();
+    list.replaceChildren();
+    setMsg("", "Loading…");
+    const data = await api({ action: "topFiveLoad", subject: slug });
+    load(data.topFive);
+    setMsg("", "");
+  }
+
+  async function loadRegistry() {
+    const res = await fetch("/api/top-five", { headers: { Accept: "application/json" } });
+    if (!res.ok) throw new Error(`the subject list answered ${res.status}`);
+    registry = (await res.json()).subjects;
+    if (registry.length === 0) throw new Error("there are no Pick 5! subjects");
+  }
+
+  function showLoadError(err) {
+    if (err.status === 401) return expired();
+    setMsg("err", `Pick 5! didn't load: ${err.message}`);
   }
 
   function signedOut() {
@@ -327,18 +316,16 @@
     password = pw;
     root.hidden = false;
     setMsg("", "Loading…");
-    api({ action: "topFiveLoad" })
-      .then((data) => {
-        load(data.topFive);
-        setMsg("", "");
-      })
-      .catch((err) => {
-        if (err.status === 401) return expired();
-        setMsg("err", `Pick 5! didn't load: ${err.message}`);
-      });
+    loadRegistry()
+      .then(() => loadSubject(registry.some((e) => e.slug === slug) ? slug : registry[0].slug))
+      .catch(showLoadError);
   }
   // Checks for a sign-in that already happened and listens for later ones (see top-five-session.js).
   window.tfConnectSession(window, document, signedIn, signedOut);
+  // Changing the password on /admin/ (#20) keeps the session, so later saves use the new password.
+  document.addEventListener("admin:passwordchanged", (e) => {
+    if (password && e.detail?.password) password = e.detail.password;
+  });
 
   // Signing out drops unsaved Pick 5 edits, so ask first. Listening on document in the capture phase
   // runs this before the page's own sign-out handler on the button, so cancelling stops it.
@@ -351,21 +338,23 @@
     { capture: true },
   );
 
-  addSubjectBtn.addEventListener("click", () => {
-    subjects.push({ name: "", intro: "", problems: [] });
-    openIndex = subjects.length - 1;
-    markDirty();
-    render();
-    document.getElementById(`tf-${openIndex}-name`)?.focus();
+  // Switching subjects drops unsaved edits to the current one, so ask first.
+  subjectSelect.addEventListener("change", () => {
+    const next = subjectSelect.value;
+    if (dirty && !window.confirm("Switch subjects and lose your unsaved Pick 5! changes?")) {
+      subjectSelect.value = slug;
+      return;
+    }
+    loadSubject(next).catch(showLoadError);
   });
 
   saveBtn.addEventListener("click", async () => {
     saveBtn.disabled = true;
     setMsg("", "Saving…");
     try {
-      const data = await api({ action: "topFiveSave", topFive: payload() });
+      const data = await api({ action: "topFiveSave", subject: slug, topFive: payload() });
       load(data.topFive);
-      setMsg("ok", "Saved. Pick 5! is live.");
+      setMsg("ok", `Saved. Pick 5! is live on the ${sheet.name} page.`);
     } catch (err) {
       if (err.status === 401) return expired();
       setMsg("err", `Not saved. ${err.message}`);
