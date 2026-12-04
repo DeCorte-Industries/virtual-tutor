@@ -33,7 +33,6 @@ export const LEGACY_TOP_FIVE_KEY = "topFive";
 export const LEGACY_FALLBACK_SLUG = "algebra-1";
 
 export const TOP_FIVE_LIMITS = Object.freeze({
-  subjects: 12,
   problemsPerSubject: 5,
   stepsPerProblem: 25,
   subjectName: 60,
@@ -43,19 +42,6 @@ export const TOP_FIVE_LIMITS = Object.freeze({
   step: 800,
   answer: 400,
 });
-
-// "Algebra 1" -> "algebra-1". Used as the subject's stable id and link anchor.
-export function slugify(name) {
-  const slug = String(name)
-    .normalize("NFKD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 60)
-    .replace(/-+$/g, "");
-  return slug || "subject";
-}
 
 // Same trimming and length cap as the verse/notes editor, plus Windows line endings.
 const text = (value, max) =>
@@ -94,68 +80,6 @@ function normalizeProblem(raw) {
 const problemIsBlank = ({ problem: p, badVideo }) =>
   !p.title && !p.problem && p.steps.length === 0 && !p.answer && !p.video && !badVideo;
 
-// Validates and cleans what the admin sends. Blank rows are dropped, text is
-// trimmed and capped, and anything that would publish a confusing page is
-// rejected with a message Henry can act on.
-// Returns { ok: true, value: { subjects } } or { ok: false, errors: [string] }.
-export function normalizeTopFive(input) {
-  if (!isObject(input) || !Array.isArray(input.subjects)) {
-    return { ok: false, errors: ["The Pick 5! data is missing its list of subjects."] };
-  }
-
-  const errors = [];
-  const subjects = [];
-  const seen = new Map();
-
-  input.subjects.forEach((rawSubject, index) => {
-    const source = isObject(rawSubject) ? rawSubject : {};
-    const name = text(source.name, TOP_FIVE_LIMITS.subjectName);
-    const intro = text(source.intro, TOP_FIVE_LIMITS.intro);
-    const rows = (Array.isArray(source.problems) ? source.problems : [])
-      .map(normalizeProblem)
-      .filter((row) => !problemIsBlank(row));
-    const problems = rows.map((row) => row.problem);
-
-    if (!name && !intro && problems.length === 0) return; // an empty, unnamed row
-    const label = name || `Subject ${index + 1}`;
-
-    if (!name) errors.push(`${label} needs a name.`);
-    if (problems.length > TOP_FIVE_LIMITS.problemsPerSubject) {
-      errors.push(
-        `${label} has ${problems.length} problems. Pick 5! holds up to ${TOP_FIVE_LIMITS.problemsPerSubject}.`,
-      );
-    }
-    rows.forEach(({ problem: p, badVideo }, i) => {
-      if (badVideo) {
-        errors.push(
-          `${label}, problem ${i + 1}: that video link isn't a YouTube video. Paste a youtube.com or youtu.be link.`,
-        );
-      } else if (!p.problem && !p.video) {
-        errors.push(`${label}, problem ${i + 1} needs the problem itself or a YouTube link.`);
-      }
-      if (p.steps.length > TOP_FIVE_LIMITS.stepsPerProblem) {
-        errors.push(
-          `${label}, problem ${i + 1} has ${p.steps.length} steps. The limit is ${TOP_FIVE_LIMITS.stepsPerProblem}.`,
-        );
-      }
-    });
-
-    const id = slugify(name);
-    if (name && seen.has(id)) {
-      errors.push(`There are two subjects named "${seen.get(id)}". Give each subject its own name.`);
-    }
-    if (name) seen.set(id, name);
-
-    subjects.push({ id, name, intro, problems });
-  });
-
-  if (subjects.length > TOP_FIVE_LIMITS.subjects) {
-    errors.push(`There are ${subjects.length} subjects. The limit is ${TOP_FIVE_LIMITS.subjects}.`);
-  }
-
-  return errors.length > 0 ? { ok: false, errors } : { ok: true, value: { subjects } };
-}
-
 // ---------- Per-subject Pick 5! (PR #28) ----------
 // A "sheet" is one subject's Pick 5!, as visitors and the editor see it:
 //   { subject: slug, name, intro, problems: [...], updatedAt: ISO string or null }
@@ -179,17 +103,42 @@ export const emptySheet = (subject) => ({
   updatedAt: null,
 });
 
-// Validates and cleans one subject's { intro, problems } with the same rules and
-// messages as before (normalizeTopFive), named after the registry's subject.
-// Returns { ok: true, value: { intro, problems } } or { ok: false, errors }.
+// Validates and cleans one subject's { intro, problems }: blank rows are dropped, text is trimmed
+// and capped, and anything that would publish a confusing page is rejected with a message Henry
+// can act on, named after the registry's subject.
+// Returns { ok: true, value: { intro, problems } } or { ok: false, errors: [string] }.
 export function normalizeSheet(subject, input) {
   if (!isObject(input)) return { ok: false, errors: ["The Pick 5! data is missing."] };
-  const result = normalizeTopFive({
-    subjects: [{ name: subject.name, intro: input.intro, problems: input.problems }],
+
+  const rows = (Array.isArray(input.problems) ? input.problems : [])
+    .map(normalizeProblem)
+    .filter((row) => !problemIsBlank(row));
+  const problems = rows.map((row) => row.problem);
+  const label = subject.name;
+  const errors = [];
+
+  if (problems.length > TOP_FIVE_LIMITS.problemsPerSubject) {
+    errors.push(
+      `${label} has ${problems.length} problems. Pick 5! holds up to ${TOP_FIVE_LIMITS.problemsPerSubject}.`,
+    );
+  }
+  rows.forEach(({ problem: p, badVideo }, i) => {
+    if (badVideo) {
+      errors.push(
+        `${label}, problem ${i + 1}: that video link isn't a YouTube video. Paste a youtube.com or youtu.be link.`,
+      );
+    } else if (!p.problem && !p.video) {
+      errors.push(`${label}, problem ${i + 1} needs the problem itself or a YouTube link.`);
+    }
+    if (p.steps.length > TOP_FIVE_LIMITS.stepsPerProblem) {
+      errors.push(
+        `${label}, problem ${i + 1} has ${p.steps.length} steps. The limit is ${TOP_FIVE_LIMITS.stepsPerProblem}.`,
+      );
+    }
   });
-  if (!result.ok) return result;
-  const [{ intro, problems }] = result.value.subjects;
-  return { ok: true, value: { intro, problems } };
+
+  if (errors.length > 0) return { ok: false, errors };
+  return { ok: true, value: { intro: text(input.intro, TOP_FIVE_LIMITS.intro), problems } };
 }
 
 // Stored data always passed validation; if it somehow doesn't now, show it untouched
@@ -223,15 +172,30 @@ export function resolveSheet(subject, storedRecord, legacyRecord) {
   return sheetFrom(subject, { ...legacyEntry, updatedAt: legacyRecord.updatedAt });
 }
 
-// Strong reads, like the admin password (#20): getStore("site") defaults to eventual, and
-// an update can take up to 60s to reach every edge, so the editor could load stale problems
-// right after a save and then save over them.
-const strongJson = { type: "json", consistency: "strong" };
+// Read consistency (@netlify/blobs): getStore("site") reads are eventual unless a call asks for
+// strong, and a write can take up to 60s to reach every edge. Both choices are named here:
+// - ADMIN_READ: the editor must load the latest save, or it could save over it (like the admin
+//   password, #20). Strong.
+// - PUBLIC_READ: visitors may see a save up to a minute late; that is cheaper and never wrong
+//   for long. Eventual, passed explicitly so the choice is visible and tested.
+export const ADMIN_READ = "strong";
+export const PUBLIC_READ = "eventual";
 
-export async function loadSheet(store, subject) {
-  const storedRecord = await store.get(pick5Key(subject), strongJson);
+function jsonRead(consistency) {
+  switch (consistency) {
+    case ADMIN_READ:
+    case PUBLIC_READ:
+      return { type: "json", consistency };
+    default:
+      throw new Error(`Unknown read consistency: ${consistency}`);
+  }
+}
+
+export async function loadSheet(store, subject, consistency) {
+  const read = jsonRead(consistency);
+  const storedRecord = await store.get(pick5Key(subject), read);
   const legacyRecord = shouldReadLegacy(subject, storedRecord)
-    ? await store.get(LEGACY_TOP_FIVE_KEY, strongJson)
+    ? await store.get(LEGACY_TOP_FIVE_KEY, read)
     : null;
   return resolveSheet(subject, storedRecord, legacyRecord);
 }
@@ -260,7 +224,7 @@ export async function handlePublicTopFive(store, slug) {
   }
   const subject = findPick5Subject(slug);
   if (!subject) return UNKNOWN_SUBJECT;
-  return { status: 200, body: await loadSheet(store, subject) };
+  return { status: 200, body: await loadSheet(store, subject, PUBLIC_READ) };
 }
 
 // admin.mjs checks the password first, then hands these actions here:
@@ -275,7 +239,7 @@ export async function handleTopFiveAction(store, body, now = new Date()) {
   if (!subject) return UNKNOWN_SUBJECT;
   switch (body.action) {
     case "topFiveLoad":
-      return { status: 200, body: { ok: true, topFive: await loadSheet(store, subject) } };
+      return { status: 200, body: { ok: true, topFive: await loadSheet(store, subject, ADMIN_READ) } };
     case "topFiveSave": {
       const result = await saveSheet(store, subject, body.topFive, now);
       if (!result.ok) return { status: 400, body: { error: result.errors.join(" "), errors: result.errors } };

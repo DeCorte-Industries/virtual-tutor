@@ -1,12 +1,13 @@
 // Pick 5! per subject (PR #28): the subject registry and slug check, the per-subject blob key,
 // and the read fallback to the legacy single "topFive" key for Algebra 1. Pure logic first,
-// then the load/save I/O against an in-memory store (a fake, not a mock: tests read its state,
-// never its calls), then one read against @netlify/blobs itself to prove the reads are strong.
+// then the load/save I/O against in-memory stores (fakes, not mocks: tests read their state,
+// never their calls), then the read consistency (public eventual, admin strong) against a fake
+// that lags like Blobs replicas do.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { getStore } from "@netlify/blobs";
 
 import {
+  ADMIN_READ,
   findPick5Subject,
   handlePublicTopFive,
   handleTopFiveAction,
@@ -14,6 +15,7 @@ import {
   loadSheet,
   normalizeSheet,
   PICK5_SUBJECTS,
+  PUBLIC_READ,
   pick5Key,
   resolveSheet,
   saveSheet,
@@ -175,7 +177,7 @@ test("shouldReadLegacy: Algebra 1 with no saved record reads the legacy key", ()
 
 test("loadSheet: only the legacy key stored returns the legacy problems", async () => {
   const store = memoryStore({ [LEGACY_TOP_FIVE_KEY]: legacyAlgebra });
-  assert.deepEqual((await loadSheet(store, ALGEBRA)).problems, [problem("2x = 8")]);
+  assert.deepEqual((await loadSheet(store, ALGEBRA, ADMIN_READ)).problems, [problem("2x = 8")]);
 });
 
 test("saveSheet: a valid save writes pick5/algebra-1 and leaves the legacy key as it was", async () => {
@@ -200,7 +202,7 @@ test("saveSheet: an invalid save writes nothing", async () => {
 test("loadSheet: after a save, the saved sheet is returned instead of legacy", async () => {
   const store = memoryStore({ [LEGACY_TOP_FIVE_KEY]: legacyAlgebra });
   await saveSheet(store, ALGEBRA, { intro: "Fresh", problems: [problem("5x = 10")] }, NOW);
-  assert.deepEqual((await loadSheet(store, ALGEBRA)).problems, [problem("5x = 10")]);
+  assert.deepEqual((await loadSheet(store, ALGEBRA, ADMIN_READ)).problems, [problem("5x = 10")]);
 });
 
 test("handleTopFiveAction: an unknown subject slug returns 400 and writes no key", async () => {
@@ -240,16 +242,53 @@ test("handlePublicTopFive: no subject returns the registry's slugs, names and pa
   });
 });
 
-// ---------- Strong reads ----------
+// ---------- Read consistency ----------
 
-test("loadSheet: on a Blobs store with no uncached edge URL it rejects, because its reads are strong", async () => {
-  // @netlify/blobs refuses a strong read without uncachedEdgeURL before any network call, so this
-  // proves the consistency option is set. Production Functions always inject uncachedEdgeURL.
-  const store = getStore({
-    name: "site",
-    siteID: "test-site",
-    token: "test-token",
-    edgeURL: "http://127.0.0.1:9",
+// Models how Blobs replicas behave: a write lands on the primary at once, but an eventual read
+// (the default) is served from a replica that still holds the earlier snapshot, and only a read
+// that asks for consistency "strong" sees the primary.
+function laggingStore({ replica, primary }) {
+  const toMap = (obj) => new Map(Object.entries(obj).map(([k, v]) => [k, JSON.stringify(v)]));
+  const replicaData = toMap(replica);
+  const primaryData = toMap(primary);
+  return {
+    async get(key, options) {
+      const data = options?.consistency === "strong" ? primaryData : replicaData;
+      return data.has(key) ? JSON.parse(data.get(key)) : null;
+    },
+  };
+}
+
+const lagging = () =>
+  laggingStore({
+    replica: { "pick5/algebra-1": { ...newAlgebra, intro: "Before the save" } },
+    primary: { "pick5/algebra-1": { ...newAlgebra, intro: "After the save" } },
   });
-  await assert.rejects(loadSheet(store, ALGEBRA), /strong consistency/);
+
+test("handlePublicTopFive: a save the replicas haven't received yet is not shown (eventual read)", async () => {
+  const result = await handlePublicTopFive(lagging(), "algebra-1");
+  assert.equal(result.body.intro, "Before the save");
+});
+
+test("handleTopFiveAction: the editor's load shows a save the replicas haven't received yet (strong read)", async () => {
+  const result = await handleTopFiveAction(lagging(), { action: "topFiveLoad", subject: "algebra-1" });
+  assert.equal(result.body.topFive.intro, "After the save");
+});
+
+test("handleTopFiveAction: the editor's load follows the legacy key with the same strong read", async () => {
+  const store = laggingStore({ replica: {}, primary: { [LEGACY_TOP_FIVE_KEY]: legacyAlgebra } });
+  const result = await handleTopFiveAction(store, { action: "topFiveLoad", subject: "algebra-1" });
+  assert.equal(result.body.topFive.intro, "Old intro");
+});
+
+test("loadSheet: the public read is eventual and the editor read is strong, by name", () => {
+  assert.deepEqual({ public: PUBLIC_READ, admin: ADMIN_READ }, { public: "eventual", admin: "strong" });
+});
+
+test("loadSheet: a missing or unknown consistency rejects instead of choosing one", async () => {
+  const outcomes = [];
+  for (const consistency of [undefined, "fast"]) {
+    outcomes.push(await loadSheet(memoryStore(), ALGEBRA, consistency).catch((err) => err.message));
+  }
+  assert.deepEqual(outcomes, ["Unknown read consistency: undefined", "Unknown read consistency: fast"]);
 });
