@@ -10,6 +10,9 @@ const paymentCard = home.slice(
   home.indexOf('<section id="about"'),
 );
 const payPlate = home.slice(home.indexOf('class="pay-band"'), home.indexOf('<section id="about"'));
+const recipientHtml = payPlate.match(/<p class="pay-recipient">([\s\S]*?)<\/p>/)?.[1] ?? "";
+// Visible text only: tags used to keep the phone on one line must not change what visitors read.
+const recipientText = recipientHtml.replace(/<[^>]+>/g, "");
 const EMAIL = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi;
 
 test("the JSON-LD, cancellation copy and mailto links all use the confirmed contact address", () => {
@@ -26,21 +29,27 @@ test("every email address on the homepage is the confirmed contact address", () 
 test("the Zelle copy and recipient label show the confirmed name and phone", () => {
   const shown = {
     copy: paymentCard.includes("via Zelle to Henry Oglesby at 470-841-2774."),
-    label: payPlate.includes(">Zelle · Henry Oglesby · 470-841-2774<"),
+    label: recipientText,
   };
-  assert.deepEqual(shown, { copy: true, label: true });
+  assert.deepEqual(shown, { copy: true, label: "Zelle · Henry Oglesby · 470-841-2774" });
 });
 
 test("the rates section's only Zelle destination is the confirmed one, with no email", () => {
   const via = paymentCard.match(/via Zelle to ([^.]+)\./)?.[1] ?? "";
-  const label = payPlate.match(/class="pay-recipient">([^<]+)</)?.[1] ?? "";
   assert.deepEqual(
-    { via, label, hasEmail: [via, label].some((text) => /@/.test(text)) },
+    { via, label: recipientText, hasEmail: [via, recipientText].some((text) => /@/.test(text)) },
     {
       via: "Henry Oglesby at 470-841-2774",
       label: "Zelle · Henry Oglesby · 470-841-2774",
       hasEmail: false,
     },
+  );
+});
+
+test("the recipient phone is marked nowrap and the visible text stays the same", () => {
+  assert.deepEqual(
+    { text: recipientText, phone: /<span class="nowrap">470-841-2774<\/span>/.test(recipientHtml) },
+    { text: "Zelle · Henry Oglesby · 470-841-2774", phone: true },
   );
 });
 

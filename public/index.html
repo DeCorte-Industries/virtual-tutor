@@ -317,9 +317,10 @@
     background:#fff;font-family:var(--display);font-size:1rem;line-height:1;
   }
   .pay-recipient{
-    display:inline-block;border:var(--rule);background:var(--paper);padding:10px 14px;
+    display:inline-block;max-width:100%;border:var(--rule);background:var(--paper);padding:10px 14px;
     font-weight:700;margin:0 0 12px;
   }
+  .pay-recipient .nowrap{white-space:nowrap;}
   .pay-steps .form-note{margin:0;}
 
   /* ---------- Availability ---------- */
@@ -623,7 +624,7 @@
             <li><span class="pay-num">2</span><span>Scan this code, or send to the recipient below.</span></li>
             <li><span class="pay-num">3</span><span>Pay by the Sunday before the session week.</span></li>
           </ol>
-          <p class="pay-recipient">Zelle · Henry Oglesby · 470-841-2774</p>
+          <p class="pay-recipient">Zelle · Henry Oglesby · <span class="nowrap">470-841-2774</span></p>
           <p class="form-note">There is no pay link on this page — payments go through your own banking app.</p>
         </div>
       </div>
