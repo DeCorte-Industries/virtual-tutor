@@ -11,7 +11,7 @@ import { BlobsServer } from "@netlify/blobs/server";
 
 const BOOTSTRAP = "fake-bootstrap-pass";
 const NEW = "fake-new-pass";
-const TOKEN = "test-token";
+const TOKEN = "fake-token";
 const HASH_KEY = "adminPassword";
 let server;
 let dir;
@@ -27,7 +27,7 @@ before(async () => {
   // uncachedEdgeURL is required for consistency: "strong" reads (@netlify/blobs 8.2.0).
   // Production Functions inject it; the local BlobsServer is always strongly consistent, so
   // these tests confirm the strong read is accepted, not that they close a 60s edge lag.
-  const context = { siteID: "test-site", token: TOKEN, edgeURL, uncachedEdgeURL: edgeURL };
+  const context = { siteID: "fake-site-id", token: TOKEN, edgeURL, uncachedEdgeURL: edgeURL };
   const env = new Map([
     ["ADMIN_PASSWORD", BOOTSTRAP],
     ["NETLIFY_BLOBS_CONTEXT", Buffer.from(JSON.stringify(context)).toString("base64")],

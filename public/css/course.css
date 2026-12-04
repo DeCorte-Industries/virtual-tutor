@@ -312,6 +312,31 @@ header {
   }
 }
 
+/* The brand is white-space: nowrap, so it can't shrink: the logo, name, nav gap, Menu button and the
+   28px side padding need 381px. On a 320px phone the Menu button ended at 381px and widened the page.
+   Same fix as the home page: narrower padding and gap fit 390px; the smaller logo and name fit 320px. */
+@media (max-width: 480px) {
+  .nav {
+    padding: 12px 16px;
+    gap: 12px;
+  }
+  .nav-links {
+    padding: 20px 16px;
+  }
+}
+@media (max-width: 359px) {
+  .brand {
+    gap: 8px;
+  }
+  .brand svg {
+    width: 30px;
+    height: 30px;
+  }
+  .brand .name {
+    font-size: 1rem;
+  }
+}
+
 /* Buttons: flat blocks */
 .btn {
   display: inline-flex;

@@ -9,8 +9,8 @@ import { after, before, test } from "node:test";
 import { getStore } from "@netlify/blobs";
 import { BlobsServer } from "@netlify/blobs/server";
 
-const PASSWORD = "test-password";
-const TOKEN = "test-token";
+const PASSWORD = "fake-password";
+const TOKEN = "fake-token";
 let server;
 let dir;
 let admin;
@@ -22,7 +22,7 @@ before(async () => {
   server = new BlobsServer({ directory: dir, token: TOKEN });
   const { port } = await server.start();
   const edgeURL = `http://localhost:${port}`;
-  const context = { siteID: "test-site", token: TOKEN, edgeURL, uncachedEdgeURL: edgeURL };
+  const context = { siteID: "fake-site-id", token: TOKEN, edgeURL, uncachedEdgeURL: edgeURL };
   const env = new Map([
     ["ADMIN_PASSWORD", PASSWORD],
     ["NETLIFY_BLOBS_CONTEXT", Buffer.from(JSON.stringify(context)).toString("base64")],

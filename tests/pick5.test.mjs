@@ -8,14 +8,16 @@ import { test } from "node:test";
 import vm from "node:vm";
 
 import {
+  ADMIN_READ,
   handleTopFiveAction,
   loadSheet,
-  normalizeTopFive,
+  normalizeSheet,
   PICK5_SUBJECTS,
 } from "../netlify/functions/lib/top-five.mjs";
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const ID = "dQw4w9WgXcQ";
+const ALGEBRA = PICK5_SUBJECTS[0];
 
 function memoryStore(initial = {}) {
   const data = new Map(Object.entries(initial).map(([k, v]) => [k, JSON.stringify(v)]));
@@ -32,12 +34,12 @@ function memoryStore(initial = {}) {
 }
 
 const withVideo = (video, extra = {}) =>
-  normalizeTopFive({ subjects: [{ name: "Algebra 1", problems: [{ problem: "2x = 8", video, ...extra }] }] });
+  normalizeSheet(ALGEBRA, { problems: [{ problem: "2x = 8", video, ...extra }] });
 
 // ---------- Stored data ----------
 
 test("a pasted YouTube link is stored as just the 11-character video ID", () => {
-  for (const link of [
+  const links = [
     `https://www.youtube.com/watch?v=${ID}`,
     `https://youtu.be/${ID}?si=abc`,
     `https://m.youtube.com/watch?v=${ID}&t=30s`,
@@ -45,23 +47,23 @@ test("a pasted YouTube link is stored as just the 11-character video ID", () => 
     `https://www.youtube-nocookie.com/embed/${ID}`,
     `youtube.com/watch?v=${ID}`,
     `  ${ID}  `,
-  ]) {
-    const result = withVideo(link);
-    assert.equal(result.ok, true, link);
-    assert.equal(result.value.subjects[0].problems[0].video, ID, link);
-  }
+  ];
+  assert.deepEqual(
+    links.map((link) => withVideo(link).value.problems[0].video),
+    links.map(() => ID),
+  );
 });
 
 test("a problem with no video link stores an empty video", () => {
-  for (const video of [undefined, "", "   ", null]) {
-    const result = withVideo(video);
-    assert.equal(result.ok, true);
-    assert.equal(result.value.subjects[0].problems[0].video, "");
-  }
+  const blanks = [undefined, "", "   ", null];
+  assert.deepEqual(
+    blanks.map((video) => withVideo(video).value.problems[0].video),
+    blanks.map(() => ""),
+  );
 });
 
 test("links that aren't YouTube videos are rejected with a message Henry can act on", () => {
-  for (const link of [
+  const links = [
     "https://vimeo.com/12345",
     `https://youtube.com.evil.example/watch?v=${ID}`,
     `javascript:alert(1)//${ID}`,
@@ -69,38 +71,36 @@ test("links that aren't YouTube videos are rejected with a message Henry can act
     `https://www.youtube.com/@mathwithhenry`,
     `https://www.youtube.com/watch?v=${ID}x`,
     42,
-  ]) {
-    const result = withVideo(link);
-    assert.equal(result.ok, false, String(link));
-    assert.deepEqual(result.errors, [
-      "Algebra 1, problem 1: that video link isn't a YouTube video. Paste a youtube.com or youtu.be link.",
-    ]);
-  }
+  ];
+  const message =
+    "Algebra 1, problem 1: that video link isn't a YouTube video. Paste a youtube.com or youtu.be link.";
+  assert.deepEqual(
+    links.map((link) => withVideo(link).errors),
+    links.map(() => [message]),
+  );
 });
 
-test("a video can replace the typed problem, but a problem needs one or the other", () => {
-  const videoOnly = normalizeTopFive({
-    subjects: [{ name: "Algebra 1", problems: [{ title: "Two steps", video: `https://youtu.be/${ID}` }] }],
+test("a video can replace the typed problem", () => {
+  const result = normalizeSheet(ALGEBRA, {
+    problems: [{ title: "Two steps", video: `https://youtu.be/${ID}` }],
   });
-  assert.equal(videoOnly.ok, true);
-  assert.deepEqual(videoOnly.value.subjects[0].problems[0], {
+  assert.deepEqual(result.value.problems[0], {
     title: "Two steps",
     problem: "",
     steps: [],
     answer: "",
     video: ID,
   });
+});
 
-  const neither = normalizeTopFive({
-    subjects: [{ name: "Algebra 1", problems: [{ title: "Two steps", steps: ["a step"] }] }],
-  });
-  assert.deepEqual(neither.errors, ["Algebra 1, problem 1 needs the problem itself or a YouTube link."]);
+test("a problem with neither a typed problem nor a video is rejected", () => {
+  const result = normalizeSheet(ALGEBRA, { problems: [{ title: "Two steps", steps: ["a step"] }] });
+  assert.deepEqual(result.errors, ["Algebra 1, problem 1 needs the problem itself or a YouTube link."]);
 });
 
 test("a row with only a video link is not dropped as blank", () => {
-  const result = normalizeTopFive({ subjects: [{ name: "Algebra 1", problems: [{ video: ID }, {}] }] });
-  assert.equal(result.ok, true);
-  assert.equal(result.value.subjects[0].problems.length, 1);
+  const result = normalizeSheet(ALGEBRA, { problems: [{ video: ID }, {}] });
+  assert.equal(result.value.problems.length, 1);
 });
 
 test("data saved before Pick 5 (no video field) still loads, with empty videos", async () => {
@@ -117,9 +117,11 @@ test("data saved before Pick 5 (no video field) still loads, with empty videos",
       updatedAt: "2026-11-02T00:00:00.000Z",
     },
   });
-  const loaded = await loadSheet(store, PICK5_SUBJECTS[0]);
-  assert.equal(loaded.problems[0].video, "");
-  assert.equal(loaded.problems[0].problem, "2x = 8");
+  const loaded = await loadSheet(store, ALGEBRA, ADMIN_READ);
+  assert.deepEqual(
+    { video: loaded.problems[0].video, problem: loaded.problems[0].problem },
+    { video: "", problem: "2x = 8" },
+  );
 });
 
 test("the admin save action stores the video ID and the load action returns it", async () => {
@@ -145,11 +147,11 @@ test("the admin save action stores the video ID and the load action returns it",
 });
 
 test("user-facing messages say Pick 5!, not The Top Five", () => {
-  const six = normalizeTopFive({
-    subjects: [{ name: "Algebra 1", problems: [1, 2, 3, 4, 5, 6].map((n) => ({ problem: `p${n}` })) }],
-  });
-  assert.deepEqual(six.errors, ["Algebra 1 has 6 problems. Pick 5! holds up to 5."]);
-  assert.deepEqual(normalizeTopFive(null).errors, ["The Pick 5! data is missing its list of subjects."]);
+  const six = normalizeSheet(ALGEBRA, { problems: [1, 2, 3, 4, 5, 6].map((n) => ({ problem: `p${n}` })) });
+  assert.deepEqual(
+    [six.errors, normalizeSheet(ALGEBRA, null).errors],
+    [["Algebra 1 has 6 problems. Pick 5! holds up to 5."], ["The Pick 5! data is missing."]],
+  );
 });
 
 // ---------- Page markup ----------

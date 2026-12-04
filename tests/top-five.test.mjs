@@ -3,10 +3,12 @@ import { test } from "node:test";
 
 import {
   isTopFiveAction,
-  normalizeTopFive,
-  slugify,
+  normalizeSheet,
+  PICK5_SUBJECTS,
   TOP_FIVE_LIMITS,
 } from "../netlify/functions/lib/top-five.mjs";
+
+const ALGEBRA = PICK5_SUBJECTS[0];
 
 const problem = (n) => ({
   title: `Problem title ${n}`,
@@ -15,39 +17,23 @@ const problem = (n) => ({
   answer: `x = ${(11 - n) / 2}`,
 });
 
-test("slugify makes stable ids from subject names", () => {
-  assert.equal(slugify("Algebra 1"), "algebra-1");
-  assert.equal(slugify("  Pre-Calculus & Trig!  "), "pre-calculus-trig");
-  assert.equal(slugify("Álgebra"), "algebra");
-  assert.equal(slugify("???"), "subject");
-});
-
-test("normalize trims text, splits steps, drops blank rows, and assigns ids", () => {
-  const result = normalizeTopFive({
-    subjects: [
-      {
-        name: "  Algebra 1 ",
-        intro: " Start here. ",
-        problems: [
-          {
-            title: " Two-step equation ",
-            problem: " 2x + 3 = 11 ",
-            steps: "Subtract 3.\r\n\r\nDivide by 2.\n",
-            answer: "x = 4",
-          },
-          { title: "", problem: "   ", steps: ["", "  "], answer: "" },
-        ],
-      },
-      { name: "", intro: "", problems: [] },
-      { name: "Geometry", problems: [] },
-    ],
-  });
-  assert.equal(result.ok, true);
-  assert.deepEqual(result.value, {
-    subjects: [
-      {
-        id: "algebra-1",
-        name: "Algebra 1",
+test("normalizeSheet: padded text, a block of steps and a blank row return trimmed text, split steps and no blank row", () => {
+  assert.deepEqual(
+    normalizeSheet(ALGEBRA, {
+      intro: " Start here. ",
+      problems: [
+        {
+          title: " Two-step equation ",
+          problem: " 2x + 3 = 11 ",
+          steps: "Subtract 3.\r\n\r\nDivide by 2.\n",
+          answer: "x = 4",
+        },
+        { title: "", problem: "   ", steps: ["", "  "], answer: "" },
+      ],
+    }),
+    {
+      ok: true,
+      value: {
         intro: "Start here.",
         problems: [
           {
@@ -59,97 +45,78 @@ test("normalize trims text, splits steps, drops blank rows, and assigns ids", ()
           },
         ],
       },
-      { id: "geometry", name: "Geometry", intro: "", problems: [] },
-    ],
-  });
+    },
+  );
 });
 
-test("normalize keeps math notation and line breaks inside a problem", () => {
+test("normalizeSheet: math notation and line breaks inside a problem come back unchanged", () => {
   const text = "Solve for x:\n\\(\\frac{1}{2}x + 3 = 7\\)\nand check x² − 4 ≥ 0";
-  const result = normalizeTopFive({
-    subjects: [{ name: "Algebra 1", problems: [{ problem: text, steps: ["$$x = 8$$"] }] }],
-  });
-  assert.equal(result.ok, true);
-  assert.equal(result.value.subjects[0].problems[0].problem, text);
-  assert.deepEqual(result.value.subjects[0].problems[0].steps, ["$$x = 8$$"]);
+  const result = normalizeSheet(ALGEBRA, { problems: [{ problem: text, steps: ["$$x = 8$$"] }] });
+  assert.deepEqual(
+    { problem: result.value.problems[0].problem, steps: result.value.problems[0].steps },
+    { problem: text, steps: ["$$x = 8$$"] },
+  );
 });
 
-test("normalize caps text lengths like the verse and notes editor", () => {
+test("normalizeSheet: text longer than TOP_FIVE_LIMITS comes back cut to each limit", () => {
   const long = "x".repeat(5000);
-  const result = normalizeTopFive({
-    subjects: [
-      { name: long, intro: long, problems: [{ title: long, problem: long, steps: [long], answer: long }] },
-    ],
+  const { value } = normalizeSheet(ALGEBRA, {
+    intro: long,
+    problems: [{ title: long, problem: long, steps: [long], answer: long }],
   });
-  assert.equal(result.ok, true);
-  const [subject] = result.value.subjects;
-  assert.equal(subject.name.length, TOP_FIVE_LIMITS.subjectName);
-  assert.equal(subject.intro.length, TOP_FIVE_LIMITS.intro);
-  const [p] = subject.problems;
-  assert.equal(p.title.length, TOP_FIVE_LIMITS.title);
-  assert.equal(p.problem.length, TOP_FIVE_LIMITS.problem);
-  assert.equal(p.steps[0].length, TOP_FIVE_LIMITS.step);
-  assert.equal(p.answer.length, TOP_FIVE_LIMITS.answer);
+  const [p] = value.problems;
+  assert.deepEqual(
+    {
+      intro: value.intro.length,
+      title: p.title.length,
+      problem: p.problem.length,
+      step: p.steps[0].length,
+      answer: p.answer.length,
+    },
+    {
+      intro: TOP_FIVE_LIMITS.intro,
+      title: TOP_FIVE_LIMITS.title,
+      problem: TOP_FIVE_LIMITS.problem,
+      step: TOP_FIVE_LIMITS.step,
+      answer: TOP_FIVE_LIMITS.answer,
+    },
+  );
 });
 
-test("normalize allows exactly five problems and rejects a sixth", () => {
-  const five = normalizeTopFive({
-    subjects: [{ name: "Algebra 1", problems: [1, 2, 3, 4, 5].map(problem) }],
-  });
-  assert.equal(five.ok, true);
-  assert.equal(five.value.subjects[0].problems.length, 5);
-
-  const six = normalizeTopFive({
-    subjects: [{ name: "Algebra 1", problems: [1, 2, 3, 4, 5, 6].map(problem) }],
-  });
-  assert.equal(six.ok, false);
-  assert.deepEqual(six.errors, ["Algebra 1 has 6 problems. Pick 5! holds up to 5."]);
+test("normalizeSheet: exactly five problems are accepted", () => {
+  const result = normalizeSheet(ALGEBRA, { problems: [1, 2, 3, 4, 5].map(problem) });
+  assert.equal(result.value.problems.length, 5);
 });
 
-test("normalize rejects missing names, missing problem text, too many steps, and duplicate subjects", () => {
-  const result = normalizeTopFive({
-    subjects: [
-      { name: "", problems: [problem(1)] },
-      { name: "Algebra 1", problems: [{ title: "Only a title", steps: ["a step"] }] },
-      {
-        name: "Geometry",
-        problems: [{ problem: "p", steps: Array.from({ length: 26 }, (_, i) => `step ${i}`) }],
-      },
-      { name: "algebra 1", problems: [] },
+test("normalizeSheet: a problem with only a title and 26 steps on another return one error each", () => {
+  const result = normalizeSheet(ALGEBRA, {
+    problems: [
+      { title: "Only a title", steps: ["a step"] },
+      { problem: "p", steps: Array.from({ length: 26 }, (_, i) => `step ${i}`) },
     ],
   });
-  assert.equal(result.ok, false);
   assert.deepEqual(result.errors, [
-    "Subject 1 needs a name.",
     "Algebra 1, problem 1 needs the problem itself or a YouTube link.",
-    "Geometry, problem 1 has 26 steps. The limit is 25.",
-    'There are two subjects named "Algebra 1". Give each subject its own name.',
+    "Algebra 1, problem 2 has 26 steps. The limit is 25.",
   ]);
 });
 
-test("normalize rejects bad shapes and too many subjects", () => {
-  for (const bad of [null, "text", [], {}, { subjects: "Algebra 1" }]) {
-    assert.deepEqual(normalizeTopFive(bad), {
-      ok: false,
-      errors: ["The Pick 5! data is missing its list of subjects."],
-    });
-  }
-  const many = { subjects: Array.from({ length: 13 }, (_, i) => ({ name: `Subject ${i}` })) };
-  assert.deepEqual(normalizeTopFive(many).errors, ["There are 13 subjects. The limit is 12."]);
-  // Non-object rows and problems are ignored rather than crashing.
-  assert.deepEqual(normalizeTopFive({ subjects: [42, { name: "Algebra 1", problems: [null, "x"] }] }), {
+test("normalizeSheet: a problem list holding null and a bare string returns no problems", () => {
+  assert.deepEqual(normalizeSheet(ALGEBRA, { problems: [null, "x"] }), {
     ok: true,
-    value: { subjects: [{ id: "algebra-1", name: "Algebra 1", intro: "", problems: [] }] },
+    value: { intro: "", problems: [] },
   });
 });
 
-test("normalize allows an empty subject list (section shows its placeholder)", () => {
-  assert.deepEqual(normalizeTopFive({ subjects: [] }), { ok: true, value: { subjects: [] } });
+test("normalizeSheet: no problems at all returns an empty sheet (the page shows its placeholder)", () => {
+  assert.deepEqual(normalizeSheet(ALGEBRA, {}), { ok: true, value: { intro: "", problems: [] } });
 });
 
 test("isTopFiveAction only claims the Top Five actions", () => {
-  assert.equal(isTopFiveAction("topFiveLoad"), true);
-  assert.equal(isTopFiveAction("topFiveSave"), true);
-  for (const other of ["login", "load", "save", "", undefined, "topfivesave"])
-    assert.equal(isTopFiveAction(other), false);
+  assert.deepEqual(
+    ["topFiveLoad", "topFiveSave", "login", "load", "save", "", undefined, "topfivesave"].map(
+      isTopFiveAction,
+    ),
+    [true, true, false, false, false, false, false, false],
+  );
 });
